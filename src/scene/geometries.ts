@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { KeycapProfile } from '../types/keyboard';
 
 export const UNIT = 1.0; // 1U spacing in scene units
@@ -6,9 +7,109 @@ export const KEY_GAP = 0.08; // gap between adjacent keycaps
 
 const geomCache = new Map<string, THREE.BufferGeometry>();
 
+interface KeycapSpec {
+  h: number;
+  taper: number;
+  tilt: number[];
+  bonus: number[];
+  dish: number;
+  spherical: boolean;
+  cornerTop: number;
+  edge: number;
+  /** Outward belly of the side walls, strongest on tall spherical caps. */
+  belly: number;
+}
+
+const FLAT = [0, 0, 0, 0, 0];
+
+export const KEYCAP_SPECS: Record<KeycapProfile, KeycapSpec> = {
+  cherry: { h: 0.42, taper: 0.7, tilt: [-0.1, -0.055, 0.015, 0.1, 0.06], bonus: [0.09, 0.04, 0, 0.01, 0.02], dish: 0.042, spherical: false, cornerTop: 0.1, edge: 0.026, belly: 0.01 },
+  oem: { h: 0.51, taper: 0.7, tilt: [-0.11, -0.055, 0.015, 0.11, 0.07], bonus: [0.11, 0.05, 0, 0.01, 0.03], dish: 0.044, spherical: false, cornerTop: 0.1, edge: 0.028, belly: 0.012 },
+  sa: { h: 0.68, taper: 0.66, tilt: [-0.13, -0.06, 0, 0.1, 0.03], bonus: [0.14, 0.07, 0, 0.03, 0.05], dish: 0.075, spherical: true, cornerTop: 0.16, edge: 0.04, belly: 0.035 },
+  xda: { h: 0.39, taper: 0.8, tilt: FLAT, bonus: FLAT, dish: 0.036, spherical: true, cornerTop: 0.17, edge: 0.03, belly: 0.014 },
+  'low-profile': { h: 0.23, taper: 0.85, tilt: FLAT, bonus: FLAT, dish: 0.024, spherical: true, cornerTop: 0.13, edge: 0.024, belly: 0.004 },
+};
+
+interface Ring {
+  /** Half extents and corner radius of a rounded rectangle, at height y. */
+  hw: number;
+  hd: number;
+  r: number;
+  y: number;
+  z?: number;
+}
+
+/** Outline of a rounded rectangle, with enough points along the straights to follow a curved top. */
+function outline(ring: Ring, along: number, across: number): Array<[number, number]> {
+  const { hw, hd } = ring;
+  const r = Math.min(ring.r, hw, hd);
+  const pts: Array<[number, number]> = [];
+  const CORNER = 5;
+  const corners: Array<[number, number, number]> = [
+    [hw - r, hd - r, 0],
+    [-hw + r, hd - r, Math.PI / 2],
+    [-hw + r, -hd + r, Math.PI],
+    [hw - r, -hd + r, Math.PI * 1.5],
+  ];
+  corners.forEach(([cx, cz, start], ci) => {
+    for (let i = 0; i <= CORNER; i++) {
+      const a = start + (i / CORNER) * (Math.PI / 2);
+      pts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+    }
+    const [nx, nz, nextStart] = corners[(ci + 1) % 4];
+    const from = pts[pts.length - 1];
+    const to = [nx + Math.cos(nextStart) * r, nz + Math.sin(nextStart) * r];
+    const n = ci % 2 === 0 ? along : across;
+    for (let i = 1; i < n; i++) {
+      pts.push([from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n]);
+    }
+  });
+  return pts;
+}
+
 /**
- * Generates a realistic sculpted trapezoidal keycap geometry with row angle
- * and concave finger dish (or convex domed top for ergonomic spacebars!).
+ * Skins a stack of rounded rectangles, bottom to top, and closes the last one.
+ * `height` can bend each ring vertically (used for dished and tilted tops).
+ */
+function loft(
+  rings: Ring[],
+  { along = 2, across = 2, height }: { along?: number; across?: number; height?: (x: number, z: number, ring: number, y: number) => number } = {}
+): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  let n = 0;
+  rings.forEach((ring, ri) => {
+    const pts = outline(ring, along, across);
+    n = pts.length;
+    for (const [x, z] of pts) {
+      const zz = z + (ring.z ?? 0);
+      pos.push(x, height ? height(x, zz, ri, ring.y) : ring.y, zz);
+    }
+    if (ri === 0) return;
+    const a = (ri - 1) * n;
+    const b = ri * n;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      idx.push(a + i, b + i, a + j, a + j, b + i, b + j);
+    }
+  });
+  const last = (rings.length - 1) * n;
+  const top = rings[rings.length - 1];
+  const c = pos.length / 3;
+  pos.push(0, height ? height(0, top.z ?? 0, rings.length - 1, top.y) : top.y, top.z ?? 0);
+  for (let i = 0; i < n; i++) idx.push(last + i, c, last + ((i + 1) % n));
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * A sculpted keycap: tapered walls, a rolled edge and a dished top (convex on spacebars),
+ * all in one mesh. UV 0..1 spans exactly the top face so legends sit on the real surface;
+ * uv1 is in world units for surface grain.
  */
 export function getKeycapBodyGeometry(
   profile: KeycapProfile,
@@ -21,222 +122,184 @@ export function getKeycapBodyGeometry(
   const cached = geomCache.get(key);
   if (cached) return cached;
 
-  const baseW = widthU * UNIT - KEY_GAP;
-  const baseD = heightU * UNIT - KEY_GAP;
+  const spec = KEYCAP_SPECS[profile];
+  const r = Math.min(4, Math.max(0, row));
+  const finalH = spec.h + spec.bonus[r];
+  const tilt = spec.tilt[r];
 
-  let h = 0.46;
-  let taper = 0.72;
-  let rowTilt = 0;
-  let rowHeightBonus = 0;
-  let dishDepth = 0.04;
-  let spherical = false;
+  const baseHW = (widthU * UNIT - KEY_GAP) / 2;
+  const baseHD = (heightU * UNIT - KEY_GAP) / 2;
+  const inset = ((1 - spec.taper) * (UNIT - KEY_GAP)) / 2;
+  const topHW = baseHW - inset;
+  const topHD = baseHD - inset;
+  // The front wall is shallower than the back, as on real sculpted caps.
+  const shift = profile === 'cherry' || profile === 'oem' ? -0.028 : 0;
 
-  switch (profile) {
-    case 'cherry':
-      h = 0.42;
-      taper = 0.72;
-      rowTilt = [-0.08, -0.04, 0.02, 0.09, 0.04][Math.min(4, row)] ?? 0;
-      rowHeightBonus = [0.09, 0.04, 0, 0.01, 0.02][Math.min(4, row)] ?? 0;
-      dishDepth = 0.036;
-      break;
-    case 'oem':
-      h = 0.51;
-      taper = 0.71;
-      rowTilt = [-0.09, -0.04, 0.02, 0.1, 0.05][Math.min(4, row)] ?? 0;
-      rowHeightBonus = [0.11, 0.05, 0, 0.01, 0.03][Math.min(4, row)] ?? 0;
-      dishDepth = 0.04;
-      break;
-    case 'sa':
-      h = 0.68;
-      taper = 0.66;
-      rowTilt = [-0.11, -0.05, 0.01, 0.09, 0.02][Math.min(4, row)] ?? 0;
-      rowHeightBonus = [0.14, 0.07, 0, 0.03, 0.05][Math.min(4, row)] ?? 0;
-      dishDepth = 0.06;
-      spherical = true;
-      break;
-    case 'xda':
-      h = 0.39;
-      taper = 0.79;
-      rowTilt = 0;
-      rowHeightBonus = 0;
-      dishDepth = 0.026;
-      spherical = true;
-      break;
-    case 'low-profile':
-      h = 0.23;
-      taper = 0.84;
-      rowTilt = 0;
-      rowHeightBonus = 0;
-      dishDepth = 0.018;
-      spherical = true;
-      break;
+  const surface = (x: number, z: number) => {
+    const nx = x / topHW;
+    const nz = (z - shift) / topHD;
+    let y = finalH + nz * tilt * 0.62;
+    if (isSpacebar) y += 0.05 * (1 - nz * nz) - 0.012;
+    else if (spec.spherical) y -= spec.dish * Math.max(0, 1 - (nx * nx + nz * nz) * 0.5);
+    else y -= spec.dish * Math.max(0, 1 - nx * nx);
+    return y;
+  };
+
+  const rings: Ring[] = [];
+  const WALL = 6;
+  for (let i = 0; i <= WALL; i++) {
+    const t = i / WALL;
+    const bulge = Math.sin(t * Math.PI) * spec.belly;
+    rings.push({
+      hw: baseHW + (topHW + spec.edge * 0.5 - baseHW) * t + bulge,
+      hd: baseHD + (topHD + spec.edge * 0.5 - baseHD) * t + bulge,
+      r: 0.055 + (spec.cornerTop - 0.055) * t,
+      y: t,
+      z: shift * t,
+    });
+  }
+  const ROLL = 4;
+  for (let i = 1; i <= ROLL; i++) {
+    const a = (i / ROLL) * (Math.PI / 2);
+    const back = spec.edge * (1 - Math.cos(a)) * 1.2;
+    rings.push({ hw: topHW + spec.edge * 0.5 - back, hd: topHD + spec.edge * 0.5 - back, r: spec.cornerTop, y: 1 + i, z: shift });
+  }
+  const FACE = 6;
+  const faceHW = topHW - spec.edge * 0.7;
+  const faceHD = topHD - spec.edge * 0.7;
+  for (let i = 1; i <= FACE; i++) {
+    const k = 1 - (i / (FACE + 1)) * 0.98;
+    rings.push({ hw: faceHW * k, hd: faceHD * k, r: spec.cornerTop * k, y: 99, z: shift });
   }
 
-  const finalH = h + rowHeightBonus;
-  const topW = baseW - (1 - taper) * (UNIT - KEY_GAP);
-  const topD = baseD - (1 - taper) * (UNIT - KEY_GAP);
+  const g = loft(rings, {
+    along: Math.min(20, Math.ceil(widthU * 6)),
+    across: Math.min(12, Math.ceil(heightU * 6)),
+    height: (x, z, _ring, code) => {
+      const top = surface(THREE.MathUtils.clamp(x, -topHW, topHW), THREE.MathUtils.clamp(z, shift - topHD, shift + topHD));
+      if (code <= 1) return (top - spec.edge) * code;
+      if (code < 99) return top - spec.edge * (1 - Math.sin(((code - 1) / ROLL) * (Math.PI / 2)));
+      return top;
+    },
+  });
 
-  const g = new THREE.BoxGeometry(baseW, finalH, baseD, 4, 2, 4);
   const pos = g.attributes.position;
-  const v = new THREE.Vector3();
-
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const ty = THREE.MathUtils.clamp((v.y + finalH / 2) / finalH, 0, 1);
-    const nx = v.x / (baseW / 2);
-    const nz = v.z / (baseD / 2);
-
-    const ease = Math.pow(ty, 1.08);
-    const sx = THREE.MathUtils.lerp(1, topW / baseW, ease);
-    const sz = THREE.MathUtils.lerp(1, topD / baseD, ease);
-
-    const corner = Math.max(0, Math.abs(nx) * Math.abs(nz) - 0.52);
-    const pinch = 1 - corner * 0.14 * (0.4 + ty * 0.6);
-
-    v.x *= sx * pinch;
-    v.z *= sz * pinch;
-
-    if (ty > 0.9) {
-      if (isSpacebar) {
-        // Real ergonomic convex domed spacebar!
-        const arch = Math.max(0, 1 - nz * nz * 0.95);
-        v.y += arch * 0.055;
-      } else {
-        v.y += nz * rowTilt * 0.55;
-        if (spherical) {
-          const d2 = Math.min(1, nx * nx * 0.6 + nz * nz * 0.85);
-          v.y -= (1 - d2) * dishDepth;
-        } else {
-          const d2 = Math.min(1, nx * nx * 0.72);
-          v.y -= (1 - d2) * dishDepth;
-        }
-      }
-    }
-
-    v.y += finalH / 2;
-    pos.setXYZ(i, v.x, v.y, v.z);
-  }
-
-  g.computeVertexNormals();
-  g.userData.topHeight = finalH;
-  g.userData.topW = topW;
-  g.userData.topD = topD;
-  g.userData.rowTilt = rowTilt;
-  g.userData.dishDepth = dishDepth;
-  geomCache.set(key, g);
-  return g;
-}
-
-/**
- * Generates matching curved top legend inlay plane sitting flush on top of a keycap.
- */
-export function getKeycapTopPlaneGeometry(
-  profile: KeycapProfile,
-  widthU: number,
-  heightU: number,
-  row: number,
-  isSpacebar = false
-): THREE.BufferGeometry {
-  const key = `kctop_${profile}_${widthU}_${heightU}_${row}_${isSpacebar ? 'sp' : 'st'}`;
-  const cached = geomCache.get(key);
-  if (cached) return cached;
-
-  const body = getKeycapBodyGeometry(profile, widthU, heightU, row, isSpacebar);
-  const topW = (body.userData.topW as number) * 0.88;
-  const topD = (body.userData.topD as number) * 0.88;
-  const finalH = body.userData.topHeight as number;
-  const rowTilt = body.userData.rowTilt as number;
-  const dishDepth = body.userData.dishDepth as number;
-  const spherical = profile === 'sa' || profile === 'xda' || profile === 'low-profile';
-
-  const plane = new THREE.PlaneGeometry(topW, topD, 4, 4);
-  plane.rotateX(-Math.PI / 2);
-
-  const pos = plane.attributes.position;
+  const uv = new Float32Array(pos.count * 2);
+  const uv1 = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    const nx = x / (topW / 2);
-    const nz = z / (topD / 2);
-    let y = finalH + 0.015;
-    if (isSpacebar) {
-      const arch = Math.max(0, 1 - nz * nz * 0.95);
-      y += arch * 0.055;
-    } else {
-      y += nz * rowTilt * 0.55;
-      if (spherical) {
-        const d2 = Math.min(1, nx * nx * 0.6 + nz * nz * 0.85);
-        y -= (1 - d2) * dishDepth;
-      } else {
-        const d2 = Math.min(1, nx * nx * 0.72);
-        y -= (1 - d2) * dishDepth;
-      }
-    }
-    pos.setY(i, y);
+    uv[i * 2] = x / (topHW * 2) + 0.5;
+    uv[i * 2 + 1] = 0.5 - (z - shift) / (topHD * 2);
+    uv1[i * 2] = x + pos.getY(i) * 0.7;
+    uv1[i * 2 + 1] = z + pos.getY(i) * 0.7;
   }
-  plane.computeVertexNormals();
-  geomCache.set(key, plane);
-  return plane;
-}
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
 
-/**
- * Genuine tapered mechanical switch top housing (pyramidal frustum like Cherry/JWK).
- */
-export function getSwitchTopHousingGeometry(): THREE.BufferGeometry {
-  const key = 'sw_top_tapered';
-  const cached = geomCache.get(key);
-  if (cached) return cached;
-
-  const g = new THREE.BoxGeometry(0.55, 0.17, 0.55, 1, 1, 1);
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    if (y > 0) {
-      pos.setX(i, pos.getX(i) * 0.76);
-      pos.setZ(i, pos.getZ(i) * 0.76);
-    }
-  }
-  g.computeVertexNormals();
+  g.userData.topHeight = finalH;
+  g.userData.topAspect = topHW / topHD;
+  g.userData.surface = surface;
   geomCache.set(key, g);
   return g;
 }
 
-/**
- * Genuine extruded "+" MX cross stem!
- */
-export function getMxCrossStemGeometry(): THREE.BufferGeometry {
-  const key = 'sw_mx_cross';
-  const cached = geomCache.get(key);
-  if (cached) return cached;
+/** MX-style upper housing: a stepped skirt, sloped walls and an open stem well. */
+export function getSwitchTopHousingGeometry(): THREE.BufferGeometry {
+  return cachedGeometry('sw_top', () =>
+    loft([
+      { hw: 0.288, hd: 0.288, r: 0.03, y: -0.085 },
+      { hw: 0.29, hd: 0.29, r: 0.035, y: -0.03 },
+      { hw: 0.282, hd: 0.282, r: 0.035, y: -0.02 },
+      { hw: 0.262, hd: 0.27, r: 0.035, y: -0.014 },
+      { hw: 0.216, hd: 0.226, r: 0.035, y: 0.07 },
+      { hw: 0.206, hd: 0.216, r: 0.032, y: 0.082 },
+      { hw: 0.194, hd: 0.204, r: 0.03, y: 0.086 },
+      { hw: 0.136, hd: 0.15, r: 0.03, y: 0.086 },
+      { hw: 0.132, hd: 0.146, r: 0.028, y: 0.098 },
+      { hw: 0.124, hd: 0.138, r: 0.026, y: 0.1 },
+      { hw: 0.116, hd: 0.13, r: 0.022, y: 0.094 },
+      { hw: 0.112, hd: 0.126, r: 0.02, y: 0.0 },
+    ])
+  );
+}
 
-  const arm = 0.042;
-  const len = 0.128;
-  const s = new THREE.Shape();
-  s.moveTo(-arm, -len);
-  s.lineTo(arm, -len);
-  s.lineTo(arm, -arm);
-  s.lineTo(len, -arm);
-  s.lineTo(len, arm);
-  s.lineTo(arm, arm);
-  s.lineTo(arm, len);
-  s.lineTo(-arm, len);
-  s.lineTo(-arm, arm);
-  s.lineTo(-len, arm);
-  s.lineTo(-len, -arm);
-  s.lineTo(-arm, -arm);
-  s.closePath();
+/** Lower housing with the lip that rests on the plate. */
+export function getSwitchBottomHousingGeometry(): THREE.BufferGeometry {
+  return cachedGeometry('sw_bottom', () =>
+    loft([
+      { hw: 0.25, hd: 0.25, r: 0.03, y: -0.08 },
+      { hw: 0.272, hd: 0.272, r: 0.03, y: 0.02 },
+      { hw: 0.276, hd: 0.276, r: 0.03, y: 0.03 },
+      { hw: 0.302, hd: 0.302, r: 0.03, y: 0.034 },
+      { hw: 0.304, hd: 0.304, r: 0.03, y: 0.062 },
+      { hw: 0.298, hd: 0.298, r: 0.03, y: 0.07 },
+      { hw: 0.28, hd: 0.28, r: 0.03, y: 0.072 },
+    ])
+  );
+}
 
-  const g = new THREE.ExtrudeGeometry(s, {
-    depth: 0.18,
-    bevelEnabled: true,
-    bevelThickness: 0.008,
-    bevelSize: 0.006,
-    bevelSegments: 1,
+export type StemShape = 'mx' | 'box' | 'choc';
+
+/** Which stem a switch uses. Kailh Box stems have a dust wall; Choc stems are two prongs. */
+export function getStemShape(switchId: string): StemShape {
+  if (switchId.startsWith('box-')) return 'box';
+  if (switchId.startsWith('choc-')) return 'choc';
+  return 'mx';
+}
+
+export function getStemGeometry(shape: StemShape): THREE.BufferGeometry {
+  return cachedGeometry(`sw_stem_${shape}`, () => {
+    const slider = loft([
+      { hw: 0.104, hd: 0.118, r: 0.018, y: -0.12 },
+      { hw: 0.104, hd: 0.118, r: 0.018, y: -0.055 },
+      { hw: 0.098, hd: 0.112, r: 0.018, y: -0.048 },
+    ]);
+    const post = (w: number, d: number, x = 0, z = 0) => {
+      const g = loft([
+        { hw: w, hd: d, r: 0.007, y: -0.06 },
+        { hw: w, hd: d, r: 0.007, y: 0.088 },
+        { hw: w - 0.007, hd: d - 0.007, r: 0.005, y: 0.095 },
+      ]);
+      g.translate(x, 0, z);
+      return g;
+    };
+    const parts = [slider];
+    if (shape === 'choc') {
+      parts.push(post(0.02, 0.042, -0.072), post(0.02, 0.042, 0.072));
+    } else {
+      parts.push(post(0.025, 0.084), post(0.084, 0.021));
+      if (shape === 'box') {
+        parts.push(post(0.118, 0.014, 0, 0.11), post(0.118, 0.014, 0, -0.11), post(0.014, 0.11, 0.11), post(0.014, 0.11, -0.11));
+      }
+    }
+    return mergeGeometries(parts.map((p) => p.toNonIndexed()));
   });
-  g.rotateX(-Math.PI / 2);
-  g.translate(0, -0.09, 0);
-  g.computeVertexNormals();
-  geomCache.set(key, g);
+}
+
+/** Round dial with fine straight knurling and a polished chamfer. */
+export function getKnobGeometry(): THREE.BufferGeometry {
+  return cachedGeometry('knob', () => {
+    const TEETH = 54;
+    const shape = new THREE.Shape();
+    for (let i = 0; i <= TEETH * 2; i++) {
+      const a = (i / (TEETH * 2)) * Math.PI * 2;
+      const r = i % 2 === 0 ? 0.372 : 0.358;
+      if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.38, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.022, bevelOffset: -0.022, bevelSegments: 2 });
+    g.rotateX(-Math.PI / 2);
+    return toCreasedNormals(g, 0.35);
+  });
+}
+
+function cachedGeometry(key: string, build: () => THREE.BufferGeometry): THREE.BufferGeometry {
+  let g = geomCache.get(key);
+  if (!g) {
+    g = build();
+    geomCache.set(key, g);
+  }
   return g;
 }
 
@@ -285,16 +348,16 @@ export function getCaseFrameGeometry(
   hole.quadraticCurveTo(-hw, -hh, -hw + hr, -hh);
   shape.holes.push(hole);
 
-  const g = new THREE.ExtrudeGeometry(shape, {
+  const extruded = new THREE.ExtrudeGeometry(shape, {
     depth: height,
     bevelEnabled: true,
     bevelThickness: 0.048,
     bevelSize: 0.042,
-    bevelSegments: 3,
-    curveSegments: 10,
+    bevelSegments: 5,
+    curveSegments: 16,
   });
-  g.rotateX(Math.PI / 2);
-  g.computeVertexNormals();
+  extruded.rotateX(Math.PI / 2);
+  const g = toCreasedNormals(extruded, 0.6);
   geomCache.set(key, g);
   return g;
 }
@@ -310,7 +373,7 @@ export function getRoundedSlabGeometry(
   if (cached) return cached;
 
   const shape = getRoundedRectShape(w, d, radius);
-  const g = new THREE.ExtrudeGeometry(shape, {
+  const extruded = new THREE.ExtrudeGeometry(shape, {
     depth: h,
     bevelEnabled: true,
     bevelThickness: Math.min(0.032, h * 0.22),
@@ -318,8 +381,8 @@ export function getRoundedSlabGeometry(
     bevelSegments: 2,
     curveSegments: 8,
   });
-  g.rotateX(Math.PI / 2);
-  g.computeVertexNormals();
+  extruded.rotateX(Math.PI / 2);
+  const g = toCreasedNormals(extruded, 0.6);
   geomCache.set(key, g);
   return g;
 }
@@ -423,16 +486,16 @@ export function getAliceCaseFrameGeometry(
   buildRoundedPolygonPoints(getAlicePoints(innerPad), 0.14, hole);
   shape.holes.push(hole);
 
-  const g = new THREE.ExtrudeGeometry(shape, {
+  const extruded = new THREE.ExtrudeGeometry(shape, {
     depth: height,
     bevelEnabled: true,
     bevelThickness: 0.042,
     bevelSize: 0.036,
-    bevelSegments: 3,
+    bevelSegments: 5,
     curveSegments: 8,
   });
-  g.rotateX(Math.PI / 2);
-  g.computeVertexNormals();
+  extruded.rotateX(Math.PI / 2);
+  const g = toCreasedNormals(extruded, 0.6);
   geomCache.set(key, g);
   return g;
 }
@@ -443,7 +506,7 @@ export function getAliceSlabGeometry(pad: number, height: number): THREE.BufferG
   if (cached) return cached;
 
   const shape = getRoundedPolygonShape(getAlicePoints(pad), Math.max(0.14, 0.28 + pad * 0.1));
-  const g = new THREE.ExtrudeGeometry(shape, {
+  const extruded = new THREE.ExtrudeGeometry(shape, {
     depth: height,
     bevelEnabled: true,
     bevelThickness: Math.min(0.03, height * 0.22),
@@ -451,8 +514,8 @@ export function getAliceSlabGeometry(pad: number, height: number): THREE.BufferG
     bevelSegments: 2,
     curveSegments: 8,
   });
-  g.rotateX(Math.PI / 2);
-  g.computeVertexNormals();
+  extruded.rotateX(Math.PI / 2);
+  const g = toCreasedNormals(extruded, 0.6);
   geomCache.set(key, g);
   return g;
 }

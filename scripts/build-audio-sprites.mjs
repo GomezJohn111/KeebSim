@@ -1,5 +1,13 @@
+/**
+ * Builds the switch recordings in public/audio/packs from the Mechvibes sound packs.
+ *
+ * Each source key is one continuous recording of a full press: travel tick, bottom-out,
+ * then a quieter top-out when the key returns. The packs' own down/up timings just split that
+ * recording in half, so this script finds the two impacts itself and cuts around them.
+ */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const BASE_URL =
@@ -15,230 +23,151 @@ const PACKS = [
   'topre-purple-hybrid-pbt',
 ];
 
-const PREFERRED_ALPHAS = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK'];
-const SAMPLE_RATE = 44100;
-const PAD_SEC = 0.03; // 30ms silent padding between slices to prevent MP3 bleed
+const ALPHAS = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'KeyE', 'KeyT', 'KeyI', 'KeyN', 'KeyC'];
+const LARGE = { space: 'Space', enter: 'Enter', shift: 'ShiftLeft', backspace: 'Backspace' };
+
+const RATE = 44100;
 const OUT_DIR = path.resolve('public/audio/packs');
-const TMP_DIR = path.resolve('.tmp-audio');
+/** A single 2 kHz cycle the engine looks for, so MP3 decoder delay can be measured and removed. */
+const MARKER_SEC = 0.03;
+const LEAD_SEC = 0.14;
+const GAP_SEC = 0.03;
+/** Kept short so the hit lands as soon as the key is pressed. */
+const PRE_DOWN_SEC = 0.007;
+const PRE_UP_SEC = 0.009;
+const MAX_DOWN_SEC = 0.13;
+const UP_SEC = 0.12;
 
-fs.mkdirSync(OUT_DIR, { recursive: true });
-fs.mkdirSync(TMP_DIR, { recursive: true });
+const sec = (s) => Math.round(s * RATE);
 
-function clampRange(pair, fallbackDurMs = 75) {
-  if (!Array.isArray(pair) || pair.length < 2) return null;
-  const startMs = Math.max(0, Number(pair[0]));
-  let durMs = Number(pair[1]) - startMs;
-  if (!Number.isFinite(startMs) || !Number.isFinite(durMs) || durMs <= 5) {
-    durMs = fallbackDurMs;
+function argmaxAbs(a, from, to) {
+  let best = from;
+  for (let i = Math.max(0, from); i < Math.min(a.length, to); i++) {
+    if (Math.abs(a[i]) > Math.abs(a[best])) best = i;
   }
-  durMs = Math.min(180, Math.max(28, durMs));
-  return [startMs / 1000, durMs / 1000];
+  return best;
 }
 
-function pickKeyTiming(defs, code, fallbackList) {
-  const entry = defs[code];
-  if (entry && Array.isArray(entry.timing) && entry.timing.length > 0) {
-    const down = clampRange(entry.timing[0], 85);
-    const up = clampRange(entry.timing[1] ?? entry.timing[0], 55);
-    if (down && up) return { down, up };
+function cut(src, start, len, fadeOutSec) {
+  const out = new Float32Array(len);
+  const fadeIn = sec(0.0015);
+  const fadeOut = sec(fadeOutSec);
+  for (let i = 0; i < len; i++) {
+    let g = 1;
+    if (i < fadeIn) g *= i / fadeIn;
+    if (i > len - fadeOut) g *= Math.pow((len - i) / fadeOut, 1.6);
+    out[i] = (src[start + i] ?? 0) * g;
   }
-  for (const fb of fallbackList) {
-    const e = defs[fb];
-    if (e && Array.isArray(e.timing) && e.timing.length > 0) {
-      const down = clampRange(e.timing[0], 85);
-      const up = clampRange(e.timing[1] ?? e.timing[0], 55);
-      if (down && up) return { down, up };
-    }
-  }
-  return null;
+  return out;
 }
 
-function createSliceWav(srcFile, startSec, durSec, outWav) {
-  const fadeOutStart = Math.max(0.004, durSec - 0.004);
-  const filter = [
-    `afade=t=in:st=0:d=0.002`,
-    `afade=t=out:st=${fadeOutStart.toFixed(4)}:d=0.004`,
-    `apad=pad_dur=${PAD_SEC}`,
-  ].join(',');
+/** Find the press and release impacts of one key and return a slice for each. */
+function splitPress(audio, timing) {
+  const start = sec(timing[0][0] / 1000);
+  const end = sec((timing[1] ?? timing[0])[1] / 1000);
+  const len = end - start;
 
-  execFileSync(
-    'ffmpeg',
-    [
-      '-y',
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-ss',
-      startSec.toFixed(4),
-      '-t',
-      durSec.toFixed(4),
-      '-i',
-      srcFile,
-      '-ac',
-      '1',
-      '-ar',
-      String(SAMPLE_RATE),
-      '-af',
-      filter,
-      '-c:a',
-      'pcm_s16le',
-      outWav,
-    ],
-    { stdio: 'inherit' }
-  );
-}
+  const down = argmaxAbs(audio, start, start + Math.round(len * 0.46));
+  const up = argmaxAbs(audio, Math.max(down + sec(0.045), start + Math.round(len * 0.5)), end + sec(0.02));
 
-function getWavDuration(wavPath) {
-  const out = execFileSync(
-    'ffprobe',
-    [
-      '-v',
-      'error',
-      '-show_entries',
-      'format=duration',
-      '-of',
-      'default=noprint_wrappers=1:nokey=1',
-      wavPath,
-    ],
-    { encoding: 'utf8' }
-  );
-  return parseFloat(out.trim());
-}
-
-async function fetchToFile(url, dest) {
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch ${url}: ${res.status}`);
-  }
-  const buf = Buffer.from(await res.arrayBuffer());
-  fs.writeFileSync(dest, buf);
-  return buf;
-}
-
-async function buildPack(pack) {
-  console.log(`\nProcessing ${pack}...`);
-  const packTmp = path.join(TMP_DIR, pack);
-  fs.mkdirSync(packTmp, { recursive: true });
-
-  const configUrl = `${BASE_URL}/${pack}/config.json`;
-  const configRes = await fetch(configUrl);
-  if (!configRes.ok) {
-    throw new Error(`Failed config for ${pack}: ${configRes.status}`);
-  }
-  const config = await configRes.json();
-  const audioFileName = config.audio_file || 'sound.ogg';
-  const srcAudio = path.join(packTmp, audioFileName);
-
-  await fetchToFile(`${BASE_URL}/${pack}/${audioFileName}`, srcAudio);
-
-  const defs = config.definitions || config.defs || {};
-  const allKeyCodes = Object.keys(defs).filter((k) => k.startsWith('Key'));
-  const alphaCodes = [];
-  for (const c of PREFERRED_ALPHAS) {
-    if (defs[c]) alphaCodes.push(c);
-  }
-  for (const c of allKeyCodes) {
-    if (alphaCodes.length >= 6) break;
-    if (!alphaCodes.includes(c)) alphaCodes.push(c);
-  }
-
-  const slices = [];
-  let cursor = 0;
-
-  function addSlice(startSec, durSec) {
-    const idx = slices.length;
-    const wavPath = path.join(packTmp, `s_${idx.toString().padStart(2, '0')}.wav`);
-    createSliceWav(srcAudio, startSec, durSec, wavPath);
-    const totalSliceDur = getWavDuration(wavPath);
-    const entry = [Number(cursor.toFixed(4)), Number(durSec.toFixed(4))];
-    cursor += totalSliceDur;
-    slices.push(wavPath);
-    return entry;
-  }
-
-  const alphaDown = [];
-  const alphaUp = [];
-  for (const code of alphaCodes) {
-    const t = pickKeyTiming(defs, code, allKeyCodes);
-    if (!t) continue;
-    alphaDown.push(addSlice(t.down[0], t.down[1]));
-    alphaUp.push(addSlice(t.up[0], t.up[1]));
-  }
-
-  const spaceT = pickKeyTiming(defs, 'Space', alphaCodes);
-  const enterT = pickKeyTiming(defs, 'Enter', ['NumpadEnter', ...alphaCodes]);
-  const shiftT = pickKeyTiming(defs, 'ShiftLeft', ['ShiftRight', ...alphaCodes]);
-  const backspaceT = pickKeyTiming(defs, 'Backspace', alphaCodes);
-
-  const spaceDown = addSlice(spaceT.down[0], spaceT.down[1]);
-  const spaceUp = addSlice(spaceT.up[0], spaceT.up[1]);
-  const enterDown = addSlice(enterT.down[0], enterT.down[1]);
-  const enterUp = addSlice(enterT.up[0], enterT.up[1]);
-  const shiftDown = addSlice(shiftT.down[0], shiftT.down[1]);
-  const shiftUp = addSlice(shiftT.up[0], shiftT.up[1]);
-  const backspaceDown = addSlice(backspaceT.down[0], backspaceT.down[1]);
-  const backspaceUp = addSlice(backspaceT.up[0], backspaceT.up[1]);
-
-  const listPath = path.join(packTmp, 'concat.txt');
-  fs.writeFileSync(listPath, slices.map((p) => `file '${p}'`).join('\n'));
-
-  const outMp3 = path.join(OUT_DIR, `${pack}.mp3`);
-  execFileSync(
-    'ffmpeg',
-    [
-      '-y',
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-f',
-      'concat',
-      '-safe',
-      '0',
-      '-i',
-      listPath,
-      '-ac',
-      '1',
-      '-ar',
-      String(SAMPLE_RATE),
-      '-b:a',
-      '128k',
-      '-write_xing',
-      '0',
-      outMp3,
-    ],
-    { stdio: 'inherit' }
-  );
-
-  const stat = fs.statSync(outMp3);
-  console.log(`  -> ${pack}.mp3 (${(stat.size / 1024).toFixed(1)} KB, ${slices.length} slices)`);
-
+  const downStart = down - sec(PRE_DOWN_SEC);
+  const downLen = Math.min(sec(MAX_DOWN_SEC), up - sec(0.012) - downStart);
   return {
-    file: `/audio/packs/${pack}.mp3`,
-    alphaDown,
-    alphaUp,
-    spaceDown,
-    spaceUp,
-    enterDown,
-    enterUp,
-    shiftDown,
-    shiftUp,
-    backspaceDown,
-    backspaceUp,
+    down: { data: cut(audio, downStart, downLen, 0.022), peak: PRE_DOWN_SEC },
+    up: { data: cut(audio, up - sec(PRE_UP_SEC), sec(UP_SEC), 0.04), peak: PRE_UP_SEC },
   };
 }
 
-async function main() {
-  const manifest = {};
-  for (const pack of PACKS) {
-    manifest[pack] = await buildPack(pack);
+const peakOf = (d) => Math.abs(d[argmaxAbs(d, 0, d.length)]);
+const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+
+/** Even out uneven takes while keeping some of the natural key-to-key variation. */
+function level(slices, target, keep = 0.35) {
+  const mid = median(slices.map((s) => peakOf(s.data)));
+  for (const s of slices) {
+    const p = peakOf(s.data);
+    const gain = (target / p) * Math.pow(p / mid, keep);
+    const safe = Math.min(gain, 0.95 / p);
+    s.data = s.data.map((v) => v * safe);
   }
-  const manifestPath = path.join(OUT_DIR, 'manifest.json');
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
-  console.log(`\nWrote manifest to ${manifestPath}`);
-  fs.rmSync(TMP_DIR, { recursive: true, force: true });
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+async function download(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+async function buildPack(pack, tmp) {
+  const config = JSON.parse((await download(`${BASE_URL}/${pack}/config.json`)).toString('utf8'));
+  const defs = config.definitions;
+  const srcFile = path.join(tmp, `${pack}.src`);
+  fs.writeFileSync(srcFile, await download(`${BASE_URL}/${pack}/${path.basename(config.audio_file)}`));
+
+  const raw = execFileSync(
+    'ffmpeg',
+    ['-v', 'error', '-i', srcFile, '-ac', '1', '-ar', String(RATE), '-af', 'highpass=f=45', '-f', 'f32le', '-'],
+    { maxBuffer: 1 << 28 }
+  );
+  const audio = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+
+  const alpha = ALPHAS.filter((c) => defs[c]).map((c) => splitPress(audio, defs[c].timing));
+  const large = Object.fromEntries(
+    Object.entries(LARGE).map(([name, code]) => [name, splitPress(audio, defs[code].timing)])
+  );
+
+  // Releases sit well below presses on a real board; the engine applies the final balance.
+  level(alpha.map((k) => k.down), 0.62);
+  level(alpha.map((k) => k.up), 0.3);
+  level(Object.values(large).map((k) => k.down), 0.68);
+  level(Object.values(large).map((k) => k.up), 0.34);
+
+  const parts = [];
+  let cursor = sec(LEAD_SEC);
+  const lead = new Float32Array(cursor);
+  for (let i = 0; i < 22; i++) lead[sec(MARKER_SEC) - 5 + i] = 0.95 * Math.sin((i / 22) * Math.PI * 2);
+  parts.push(lead);
+
+  const place = ({ data, peak }) => {
+    const entry = [cursor / RATE, data.length / RATE, peak].map((n) => Number(n.toFixed(4)));
+    parts.push(data, new Float32Array(sec(GAP_SEC)));
+    cursor += data.length + sec(GAP_SEC);
+    return entry;
+  };
+  const placeKey = (k) => ({ down: place(k.down), up: place(k.up) });
+
+  const entry = {
+    file: `/audio/packs/${pack}.mp3`,
+    alpha: alpha.map(placeKey),
+    ...Object.fromEntries(Object.entries(large).map(([name, k]) => [name, placeKey(k)])),
+  };
+
+  const pcm = new Float32Array(cursor);
+  let o = 0;
+  for (const p of parts) {
+    pcm.set(p, o);
+    o += p.length;
+  }
+
+  const outFile = path.join(OUT_DIR, `${pack}.mp3`);
+  execFileSync(
+    'ffmpeg',
+    ['-y', '-v', 'error', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', '-', '-b:a', '128k', outFile],
+    { input: Buffer.from(pcm.buffer) }
+  );
+  console.log(`${pack}: ${alpha.length} alphas, ${(fs.statSync(outFile).size / 1024).toFixed(0)} KB`);
+  return entry;
+}
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'keebsim-audio-'));
+try {
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const entries = await Promise.all(PACKS.map(async (p) => [p, await buildPack(p, tmp)]));
+  const json = JSON.stringify(Object.fromEntries(entries), null, 2).replace(
+    /\[\s+([\d.]+),\s+([\d.]+),\s+([\d.]+)\s+\]/g,
+    '[$1, $2, $3]'
+  );
+  fs.writeFileSync(path.join(OUT_DIR, 'manifest.json'), `${json}\n`);
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}

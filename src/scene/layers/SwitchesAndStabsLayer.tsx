@@ -1,11 +1,18 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
+import { RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getSwitchById } from '../../data/catalog';
 import { getKeyWorldTransform } from '../../data/layouts';
 import { KeyboardConfig, LayoutGeometry } from '../../types/keyboard';
 import { keyStateBus } from '../../utils/keyStateBus';
-import { getMxCrossStemGeometry, getSwitchTopHousingGeometry, UNIT } from '../geometries';
+import {
+  getStemGeometry,
+  getStemShape,
+  getSwitchBottomHousingGeometry,
+  getSwitchTopHousingGeometry,
+  UNIT,
+} from '../geometries';
 
 interface SwitchesAndStabsLayerProps {
   layout: LayoutGeometry;
@@ -35,7 +42,7 @@ export function SwitchesAndStabsLayer({
   const stemY = isLowProfile ? 0.205 : 0.34;
   const stemScaleY = isLowProfile ? 0.65 : 1;
   const filmY = isLowProfile ? 0.09 : 0.16;
-  const ledY = isLowProfile ? 0.155 : 0.28;
+  const ledY = isLowProfile ? 0.152 : 0.288;
   const stabY = isLowProfile ? 0.07 : 0.12;
   const stabScaleY = isLowProfile ? 0.65 : 1;
   const stemTravel = isLowProfile ? -0.075 : -0.11;
@@ -53,7 +60,9 @@ export function SwitchesAndStabsLayer({
   const stemOffsets = useRef<Float32Array>(new Float32Array(128));
 
   const switchTopGeom = useMemo(() => getSwitchTopHousingGeometry(), []);
-  const crossStemGeom = useMemo(() => getMxCrossStemGeometry(), []);
+  const switchBottomGeom = useMemo(() => getSwitchBottomHousingGeometry(), []);
+  const stemGeom = useMemo(() => getStemGeometry(getStemShape(sw.id)), [sw.id]);
+  const stabStemGeom = useMemo(() => getStemGeometry('mx'), []);
   const stabilizedKeys = useMemo(() => keys.filter((k) => k.hasStabilizer), [keys]);
 
   useLayoutEffect(() => {
@@ -85,8 +94,8 @@ export function SwitchesAndStabsLayer({
       filmRef.current?.setMatrixAt(i, dummy.matrix);
 
       // Offset LED slightly forward in the key's rotated local frame
-      const lx = Math.sin(t.rotY) * 0.19;
-      const lz = Math.cos(t.rotY) * 0.19;
+      const lx = Math.sin(t.rotY) * 0.176;
+      const lz = Math.cos(t.rotY) * 0.176;
       dummy.position.set(wx + lx, ledY, wz + lz);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
@@ -97,7 +106,7 @@ export function SwitchesAndStabsLayer({
     if (stemRef.current) stemRef.current.instanceMatrix.needsUpdate = true;
     if (filmRef.current) filmRef.current.instanceMatrix.needsUpdate = true;
     if (ledRef.current) ledRef.current.instanceMatrix.needsUpdate = true;
-  }, [keyTransforms, count, dummy, bottomY, bottomScaleY, topY, topScaleY, stemY, stemScaleY, filmY, ledY]);
+  }, [keyTransforms, count, dummy, bottomY, bottomScaleY, topY, topScaleY, stemY, stemScaleY, filmY, ledY, stemGeom]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -174,9 +183,8 @@ export function SwitchesAndStabsLayer({
 
   return (
     <group ref={groupRef} position={[0, baseY, 0]}>
-      {/* Bottom Housings */}
-      <instancedMesh ref={bottomRef} args={[undefined, undefined, count]} castShadow receiveShadow>
-        <boxGeometry args={[0.56, 0.16, 0.56]} />
+      {/* Bottom housings */}
+      <instancedMesh ref={bottomRef} args={[switchBottomGeom, undefined, count]} castShadow receiveShadow>
         <meshStandardMaterial
           color={sw.housingBottomColor}
           roughness={0.42}
@@ -192,11 +200,11 @@ export function SwitchesAndStabsLayer({
         args={[undefined, undefined, count]}
         visible={config.switch.filmed}
       >
-        <boxGeometry args={[0.59, 0.025, 0.59]} />
+        <boxGeometry args={[0.606, 0.016, 0.606]} />
         <meshStandardMaterial color="#E5E9F0" roughness={0.35} transparent opacity={0.85} />
       </instancedMesh>
 
-      {/* Tapered Top Housings */}
+      {/* Top housings */}
       <instancedMesh ref={topRef} args={[switchTopGeom, undefined, count]} castShadow receiveShadow>
         <meshStandardMaterial
           color={sw.housingTopColor}
@@ -207,14 +215,14 @@ export function SwitchesAndStabsLayer({
         />
       </instancedMesh>
 
-      {/* Genuine Extruded "+" MX Cross Stems */}
-      <instancedMesh ref={stemRef} args={[crossStemGeom, undefined, count]} castShadow>
+      {/* Stems */}
+      <instancedMesh ref={stemRef} key={`stem_${getStemShape(sw.id)}`} args={[stemGeom, undefined, count]} castShadow>
         <meshStandardMaterial color={sw.stemColor} roughness={0.34} metalness={0.06} />
       </instancedMesh>
 
       {/* Per-Key RGB Lenses */}
       <instancedMesh ref={ledRef} args={[undefined, undefined, count]}>
-        <boxGeometry args={[0.3, 0.04, 0.12]} />
+        <boxGeometry args={[0.16, 0.04, 0.044]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
 
@@ -230,13 +238,17 @@ export function SwitchesAndStabsLayer({
             rotation={[0, t.rotY + (isVert ? Math.PI / 2 : 0), 0]}
             scale={[1, stabScaleY, 1]}
           >
-            <mesh position={[-span, 0.04, 0]} castShadow>
-              <boxGeometry args={[0.22, 0.22, 0.46]} />
+            <RoundedBox args={[0.22, 0.22, 0.46]} radius={0.03} smoothness={2} position={[-span, 0.04, 0]} castShadow>
               <meshStandardMaterial color={stabHousingColor} roughness={0.4} />
+            </RoundedBox>
+            <mesh geometry={stabStemGeom} position={[-span, 0.2, 0]} castShadow>
+              <meshStandardMaterial color={stabHousingColor} roughness={0.34} />
             </mesh>
-            <mesh position={[span, 0.04, 0]} castShadow>
-              <boxGeometry args={[0.22, 0.22, 0.46]} />
+            <RoundedBox args={[0.22, 0.22, 0.46]} radius={0.03} smoothness={2} position={[span, 0.04, 0]} castShadow>
               <meshStandardMaterial color={stabHousingColor} roughness={0.4} />
+            </RoundedBox>
+            <mesh geometry={stabStemGeom} position={[span, 0.2, 0]} castShadow>
+              <meshStandardMaterial color={stabHousingColor} roughness={0.34} />
             </mesh>
             <mesh position={[0, -0.02, 0.21]} rotation={[0, 0, Math.PI / 2]}>
               <cylinderGeometry args={[0.025, 0.025, span * 2.02, 8]} />

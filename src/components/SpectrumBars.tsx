@@ -23,18 +23,21 @@ export function SpectrumBars({
     const wave = new Uint8Array(64);
     let raf = 0;
 
-    const draw = () => {
-      const w = canvas.width;
-      const h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
+    const w = bars * 6;
+    const h = height;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.scale(dpr, dpr);
 
-      const style = getComputedStyle(canvas);
-      const color = style.color || '#1D1D1F';
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      const color = getComputedStyle(canvas).color;
 
       if (mode === 'wave') {
         const hasWave = soundEngine.getTimeDomainData(wave);
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.5;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.globalAlpha = 0.72;
@@ -71,13 +74,12 @@ export function SpectrumBars({
 
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [bars, mode]);
+  }, [bars, height, mode]);
 
   return (
     <canvas
       ref={canvasRef}
-      width={bars * 6}
-      height={height}
+      style={{ width: bars * 6, height }}
       className={className}
       aria-hidden="true"
     />

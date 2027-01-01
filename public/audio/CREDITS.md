@@ -17,4 +17,6 @@ KeebSim uses real mechanical keyboard switch recordings layered with a custom re
   - `eg-crystal-purple`
   - `topre-purple-hybrid-pbt`
 
-All acoustic modification layers (case resonance, plate brightness, foam damping, PE switch pad pop, Tempest tape mod warmth, hand-lube smoothing, stabilizer wire rattle, click-bar transients, and rotary knob detents) are synthesized procedurally in real time using the Web Audio API.
+**Changes made to the recordings:** each key press and release was cut at its real impact, levels were evened out between takes, and the result was packed into one MP3 per switch.
+
+All acoustic modification layers (case resonance, plate brightness, foam damping, PE switch pad pop, Tempest tape mod warmth, hand-lube smoothing, stabilizer wire rattle, click-bar transients, and rotary knob detents) are calculated from the build and synthesized in the browser.

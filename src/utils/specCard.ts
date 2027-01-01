@@ -1,208 +1,145 @@
 import { computeAcousticProfile } from '../audio/acousticProfile';
-import { getSwitchById, PLATES } from '../data/catalog';
+import { CASE_MATERIALS, getSwitchById, KEYCAP_PROFILES, PLATES, WALNUT } from '../data/catalog';
 import { getKeyWorldTransform, getLayoutGeometry } from '../data/layouts';
-import { KeyboardConfig } from '../types/keyboard';
+import { KeyboardConfig, LayoutGeometry } from '../types/keyboard';
 
+const FONT = '"Instrument Sans Variable", system-ui, sans-serif';
+const INK = '#17181A';
+const MUTED = '#6A6E75';
+
+/** The image people post: the board big and centred, its sound as the headline, its parts below. */
 export function renderSpecCardDataUrl(config: KeyboardConfig): string {
   const W = 1200;
   const H = 630;
+  const SCALE = 2;
+  const M = 72;
   const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = W * SCALE;
+  canvas.height = H * SCALE;
   const ctx = canvas.getContext('2d')!;
+  ctx.scale(SCALE, SCALE);
 
   const sw = getSwitchById(config.switch.id);
-  const plateSpec = PLATES.find((p) => p.id === config.plate);
+  const plate = PLATES.find((p) => p.id === config.plate);
+  const caseMaterial = CASE_MATERIALS.find((m) => m.id === config.case.material);
   const profile = computeAcousticProfile(config);
   const layout = getLayoutGeometry(config.layout, config.hasKnob);
 
-  // Clean Apple Studio background
-  ctx.fillStyle = '#F5F5F7';
+  ctx.fillStyle = '#E9EAEC';
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = '#FFFFFF';
-  roundRect(ctx, 40, 40, W - 80, H - 80, 28);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.06)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  const sf = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Inter", sans-serif';
-
-  ctx.fillStyle = '#86868B';
-  ctx.font = `600 13px ${sf}`;
-  ctx.fillText('KEEBSIM · BUILD SPECIFICATION', 88, 102);
-
-  ctx.fillStyle = '#1D1D1F';
-  ctx.font = `700 46px ${sf}`;
-  ctx.fillText(config.name || 'Custom Keyboard', 88, 158);
-
-  // Apple Blue descriptor pill
-  ctx.fillStyle = '#0071E3';
-  roundRect(ctx, 88, 184, 210, 36, 18);
-  ctx.fill();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `600 15px ${sf}`;
-  ctx.textAlign = 'center';
-  ctx.fillText(profile.descriptor, 193, 207);
+  ctx.fillStyle = INK;
+  ctx.font = `600 44px ${FONT}`;
+  ctx.letterSpacing = '-1px';
+  ctx.fillText(fit(ctx, config.name || 'Custom keyboard', 720), M, 104);
+  ctx.textAlign = 'right';
+  ctx.font = `500 22px ${FONT}`;
+  ctx.letterSpacing = '0px';
+  ctx.fillText(profile.descriptor, W - M, 102);
   ctx.textAlign = 'left';
 
-  ctx.fillStyle = '#515154';
-  ctx.font = '500 15px "SF Mono", "JetBrains Mono", monospace';
-  ctx.fillText(
-    `~${profile.estimatedPeakHz} Hz · ${(profile.estimatedWeightG / 1000).toFixed(2)} kg · ${config.layout.toUpperCase()}${config.formFactor === 'low-profile' ? ' Low-Profile' : ''}`,
-    316,
-    207
-  );
+  drawBoard(ctx, config, layout, W / 2, 302, W - M * 2, 290);
 
-  // Top-down colorway preview (supports split & rotated ergonomic sections)
-  const kbX = 88;
-  const kbY = 258;
-  const maxKbW = 540;
-  const maxKbH = 230;
-  const u = Math.min(28, maxKbW / (layout.totalWidth + 1.2), maxKbH / (layout.totalDepth + 1.2));
-  const kbW = (layout.totalWidth + 0.8) * u;
-  const kbH = (layout.totalDepth + 0.8) * u;
-  const centerX = kbX + kbW / 2;
-  const centerY = kbY + kbH / 2;
+  const mods = [
+    config.mods.caseFoam !== 'none' && 'case foam',
+    config.mods.plateFoam && 'plate foam',
+    config.mods.peSwitchPad && 'PE pad',
+    config.mods.tapeModLayers > 0 && 'tape',
+    config.mods.forceBreak && 'force break',
+  ].filter(Boolean) as string[];
+  const tuned = [config.switch.lubed && 'lubed', config.switch.filmed && 'filmed'].filter(Boolean).join(', ');
 
-  if (!layout.isSplit) {
-    ctx.fillStyle = config.case.color;
-    roundRect(ctx, kbX, kbY, kbW, kbH, 14);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-  } else {
-    for (const sec of layout.sections) {
-      ctx.save();
-      ctx.translate(centerX + sec.offsetX * u, centerY + sec.offsetZ * u);
-      ctx.rotate(-sec.yaw);
-      ctx.fillStyle = config.case.color;
-      roundRect(
-        ctx,
-        (-(sec.width + 0.5) / 2) * u,
-        (-(sec.depth + 0.5) / 2) * u,
-        (sec.width + 0.5) * u,
-        (sec.depth + 0.5) * u,
-        10
-      );
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
+  const columns: Array<[string, string, string]> = [
+    ['Switches', sw.shortName, tuned || sw.type],
+    ['Case', caseMaterial?.name ?? config.case.material, `${capitalize(config.case.mount)} mount`],
+    ['Plate', (plate?.name ?? config.plate).replace(/ \(.*\)|Sandblasted /, ''), plate?.stiffness ?? ''],
+    ['Keycaps', capName(config), config.keycaps.material.toUpperCase()],
+    ['Mods', mods.length ? `${mods.length} fitted` : 'None', mods.slice(0, 2).join(', ')],
+  ];
+  const colW = (W - M * 2) / columns.length;
+  columns.forEach(([label, value, detail], i) => {
+    const x = M + i * colW;
+    ctx.fillStyle = MUTED;
+    ctx.font = `400 16px ${FONT}`;
+    ctx.fillText(label, x, 508);
+    ctx.fillText(fit(ctx, detail, colW - 20), x, 560);
+    ctx.fillStyle = INK;
+    ctx.font = `600 19px ${FONT}`;
+    ctx.fillText(fit(ctx, value, colW - 20), x, 535);
+  });
 
-  for (const k of layout.keys) {
-    const custom = config.keycaps.perKeyColors[k.code];
-    const fill =
-      custom ??
-      (k.zone === 'space'
-        ? config.keycaps.colors.space
-        : k.zone === 'accent'
-          ? config.keycaps.colors.accent
-          : k.zone === 'modifier'
-            ? config.keycaps.colors.modifier
-            : config.keycaps.colors.alpha);
-    const t = getKeyWorldTransform(k, layout.sections);
+  return canvas.toDataURL('image/png');
+}
+
+const capName = (config: KeyboardConfig) =>
+  KEYCAP_PROFILES.find((p) => p.id === config.keycaps.profile)?.name ?? config.keycaps.profile;
+
+function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+  if (ctx.measureText(text).width <= max) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > max) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
+}
+
+function drawBoard(
+  ctx: CanvasRenderingContext2D,
+  config: KeyboardConfig,
+  layout: LayoutGeometry,
+  cx: number,
+  cy: number,
+  maxW: number,
+  maxH: number
+) {
+  const pad = 0.9;
+  const u = Math.min(64, maxW / (layout.totalWidth + pad), maxH / (layout.totalDepth + pad));
+  const { colors, perKeyColors } = config.keycaps;
+  const caseColor = config.case.material === 'wood' ? WALNUT : config.case.color;
+
+  for (const s of layout.isSplit ? layout.sections : [{ offsetX: 0, offsetZ: 0, yaw: 0, width: layout.totalWidth, depth: layout.totalDepth }]) {
     ctx.save();
-    ctx.translate(centerX + t.x * u, centerY + t.z * u);
-    ctx.rotate(-t.rotY);
-    ctx.fillStyle = fill;
-    roundRect(
-      ctx,
-      -(k.width * u - 2) / 2,
-      -(k.height * u - 2) / 2,
-      k.width * u - 2,
-      k.height * u - 2,
-      3.5
-    );
+    ctx.translate(cx + s.offsetX * u, cy + s.offsetZ * u);
+    ctx.rotate(-s.yaw);
+    const w = (s.width + pad) * u;
+    const h = (s.depth + pad) * u;
+    ctx.shadowColor = 'rgba(20,22,28,0.28)';
+    ctx.shadowBlur = 60;
+    ctx.shadowOffsetY = 36;
+    ctx.fillStyle = caseColor;
+    roundRect(ctx, -w / 2, -h / 2, w, h, u * 0.34);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    roundRect(ctx, -w / 2 + u * 0.38, -h / 2 + u * 0.38, w - u * 0.76, h - u * 0.76, u * 0.14);
     ctx.fill();
     ctx.restore();
   }
 
-  // Acoustic Signature meters
-  const sx = 688;
-  const sy = 102;
-  ctx.fillStyle = '#86868B';
-  ctx.font = `600 12px ${sf}`;
-  ctx.fillText('ACOUSTIC SIGNATURE', sx, sy);
-
-  const metrics: Array<[string, number]> = [
-    ['Thock', profile.scores.thock],
-    ['Clack', profile.scores.clack],
-    ['Creamy', profile.scores.creamy],
-    ['Poppy', profile.scores.poppy],
-    ['Quiet', profile.scores.quiet],
-  ];
-  metrics.forEach(([label, val], idx) => {
-    const my = sy + 26 + idx * 32;
-    ctx.fillStyle = '#1D1D1F';
-    ctx.font = `500 14px ${sf}`;
-    ctx.fillText(label, sx, my + 11);
-
-    const barX = sx + 78;
-    const barW = 294;
-    ctx.fillStyle = '#E5E5EA';
-    roundRect(ctx, barX, my + 2, barW, 8, 4);
+  for (const k of layout.keys) {
+    const color = perKeyColors[k.code] ?? (k.zone === 'modifier' ? colors.modifier : k.zone === 'accent' ? colors.accent : k.zone === 'space' ? colors.space : colors.alpha);
+    const t = getKeyWorldTransform(k, layout.sections);
+    const w = k.width * u - u * 0.06;
+    const h = k.height * u - u * 0.06;
+    ctx.save();
+    ctx.translate(cx + t.x * u, cy + t.z * u);
+    ctx.rotate(-t.rotY);
+    ctx.fillStyle = color;
+    roundRect(ctx, -w / 2, -h / 2, w, h, u * 0.1);
     ctx.fill();
-    ctx.fillStyle = '#1D1D1F';
-    roundRect(ctx, barX, my + 2, Math.max(8, (barW * val) / 100), 8, 4);
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
     ctx.fill();
-
-    ctx.fillStyle = '#515154';
-    ctx.font = '500 13px "SF Mono", "JetBrains Mono", monospace';
-    ctx.textAlign = 'right';
-    ctx.fillText(String(val), sx + 422, my + 11);
-    ctx.textAlign = 'left';
-  });
-
-  const modsList = [
-    config.mods.caseFoam !== 'none' ? `${config.mods.caseFoam.toUpperCase()} foam` : null,
-    config.mods.plateFoam ? 'Plate foam' : null,
-    config.mods.peSwitchPad ? 'PE pad' : null,
-    config.mods.tapeModLayers > 0 ? `Tape ${config.mods.tapeModLayers}L` : null,
-    config.mods.forceBreak ? 'Force break' : null,
-  ].filter(Boolean);
-
-  const rows: Array<[string, string]> = [
-    ['Case & Mount', `${capitalize(config.case.material)} · ${capitalize(config.case.mount)}`],
-    ['Plate', plateSpec?.name ?? capitalize(config.plate)],
-    ['Switches', `${sw.shortName}${config.switch.lubed ? ' · Lubed' : ''}${config.switch.filmed ? ' · Filmed' : ''}`],
-    ['Stabilizers', capitalize(config.stabilizers)],
-    ['Mods', modsList.length ? modsList.join(', ') : 'Stock (no foam)'],
-    ['Keycaps', `${config.keycaps.profile.toUpperCase()} ${config.keycaps.material.toUpperCase()} · ${config.keycaps.osLegends.toUpperCase()}`],
-  ];
-
-  const ryStart = 318;
-  rows.forEach(([k, v], i) => {
-    const y = ryStart + i * 38;
-    ctx.fillStyle = '#86868B';
-    ctx.font = `500 13.5px ${sf}`;
-    ctx.fillText(k, sx, y);
-    ctx.fillStyle = '#1D1D1F';
-    ctx.font = `600 15px ${sf}`;
-    ctx.fillText(v, sx + 124, y);
-    ctx.strokeStyle = 'rgba(0,0,0,0.06)';
-    ctx.beginPath();
-    ctx.moveTo(sx, y + 12);
-    ctx.lineTo(sx + 422, y + 12);
-    ctx.stroke();
-  });
-
-  if (profile.insights[0]) {
-    ctx.fillStyle = '#515154';
-    ctx.font = `500 13.5px ${sf}`;
-    ctx.fillText(`• ${profile.insights[0]}`, 88, H - 96);
+    ctx.fillStyle = color;
+    roundRect(ctx, -w / 2 + u * 0.12, -h / 2 + u * 0.06, w - u * 0.24, h - u * 0.26, u * 0.1);
+    ctx.fill();
+    ctx.restore();
   }
 
-  ctx.fillStyle = '#86868B';
-  ctx.font = `500 12.5px ${sf}`;
-  ctx.fillText('Designed with KeebSim · 3D Mechanical Keyboard Mod Simulator', 88, H - 64);
-
-  return canvas.toDataURL('image/png');
+  for (const s of layout.sections) {
+    if (!s.knobPos) continue;
+    ctx.fillStyle = caseColor;
+    ctx.beginPath();
+    ctx.arc(cx + (s.offsetX + s.knobPos.x) * u, cy + (s.offsetZ + s.knobPos.y) * u, u * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function capitalize(s: string): string {

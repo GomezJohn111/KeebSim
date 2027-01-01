@@ -1271,16 +1271,16 @@ export const LAYOUT_OPTIONS: Array<{
   keyCount: string;
   description: string;
 }> = [
-  { id: '60', category: 'Standard', name: '60% Compact', keyCount: '61 keys', description: 'Minimal desk footprint, pure typing' },
-  { id: '65', category: 'Standard', name: '65% Enthusiast', keyCount: '68 keys', description: 'Arrows + nav column, compact width' },
-  { id: '75', category: 'Standard', name: '75% Exploded', keyCount: '83–84 keys', description: 'F-row, arrows & optional rotary knob' },
-  { id: 'tkl', category: 'Standard', name: 'TKL (80%)', keyCount: '87 keys', description: 'Classic tenkeyless tournament layout' },
-  { id: '96', category: 'Standard', name: '96% (1800)', keyCount: '100 keys', description: 'Full numpad in a tight compact frame' },
-  { id: '100', category: 'Standard', name: 'Full-Size (100%)', keyCount: '104 keys', description: 'Traditional ANSI board with numpad' },
-  { id: '40', category: 'Compact', name: '40% Mini', keyCount: '45 keys', description: 'Split spacebars, layered minimal travel board' },
-  { id: 'ortho', category: 'Compact', name: 'Ortholinear 50%', keyCount: '59 keys', description: 'Straight column grid (Preonic / Planck style)' },
-  { id: 'macropad', category: 'Compact', name: 'NumPad & Knob', keyCount: '17 keys + knob', description: 'Dedicated numpad with fluted rotary encoder' },
-  { id: 'alice', category: 'Ergonomic', name: 'Alice / Arisu', keyCount: '65 keys', description: 'Sculpted chevron unibody with angled clusters' },
+  { id: '60', category: 'Standard', name: '60%', keyCount: '61 keys', description: 'Minimal desk footprint, pure typing' },
+  { id: '65', category: 'Standard', name: '65%', keyCount: '68 keys', description: 'Arrows + nav column, compact width' },
+  { id: '75', category: 'Standard', name: '75%', keyCount: '84 keys', description: 'F-row, arrows & optional rotary knob' },
+  { id: 'tkl', category: 'Standard', name: 'Tenkeyless', keyCount: '87 keys', description: 'Classic tenkeyless tournament layout' },
+  { id: '96', category: 'Standard', name: '96%', keyCount: '100 keys', description: 'Full numpad in a tight compact frame' },
+  { id: '100', category: 'Standard', name: 'Full size', keyCount: '104 keys', description: 'Traditional ANSI board with numpad' },
+  { id: '40', category: 'Compact', name: '40%', keyCount: '45 keys', description: 'Split spacebars, layered minimal travel board' },
+  { id: 'ortho', category: 'Compact', name: 'Ortholinear', keyCount: '59 keys', description: 'Straight column grid (Preonic / Planck style)' },
+  { id: 'macropad', category: 'Compact', name: 'Number pad', keyCount: '17 keys, knob', description: 'Dedicated numpad with fluted rotary encoder' },
+  { id: 'alice', category: 'Ergonomic', name: 'Alice', keyCount: '65 keys', description: 'Sculpted chevron unibody with angled clusters' },
   { id: 'split-65', category: 'Split', name: 'Split 65%', keyCount: '70 keys', description: 'Two angled halves with braided TRRS bridge' },
-  { id: 'split-ergo', category: 'Split', name: 'Split Ergo (Sofle)', keyCount: '56 keys', description: 'Columnar-staggered split with thumb clusters' },
+  { id: 'split-ergo', category: 'Split', name: 'Split columnar', keyCount: '56 keys', description: 'Columnar-staggered split with thumb clusters' },
 ];

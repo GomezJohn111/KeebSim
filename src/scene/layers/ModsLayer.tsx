@@ -92,6 +92,7 @@ export function ModsLayer({ config, layout, offsets }: ModsLayerProps) {
         {renderForSections('caseFoam', (geom) => (
           <mesh geometry={geom} castShadow receiveShadow>
             <meshStandardMaterial
+              key={config.mods.caseFoam}
               map={config.mods.caseFoam === 'silicone' ? undefined : foamTex}
               color={config.mods.caseFoam === 'silicone' ? '#7D8590' : '#FFFFFF'}
               roughness={config.mods.caseFoam === 'silicone' ? 0.55 : 0.94}

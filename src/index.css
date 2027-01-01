@@ -1,174 +1,144 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --color-stage: var(--bg);
+  --color-surface: var(--surface);
+  --color-solid: var(--surface-solid);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+  --color-line: var(--line);
+  --color-ink: var(--text);
+  --color-on-ink: var(--on-ink);
+  --color-muted: var(--text-muted);
+  --color-subtle: var(--text-subtle);
+  --color-build: var(--build);
+}
+
+/*
+ * The interface has no colour of its own. --build is set from the keyboard's accent keycap, so the
+ * only colour on screen is the one you picked.
+ */
 @layer base {
   :root {
-    --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
-    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-    --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
-
-    --bg: #F5F5F7;
-    --surface: rgba(255, 255, 255, 0.74);
-    --surface-strong: rgba(255, 255, 255, 0.92);
-    --surface-solid: #FFFFFF;
-    --surface-muted: rgba(118, 118, 128, 0.12);
-    --surface-hover: rgba(118, 118, 128, 0.18);
-    --group-bg: rgba(255, 255, 255, 0.88);
-    --border: rgba(0, 0, 0, 0.065);
-    --border-strong: rgba(0, 0, 0, 0.14);
-    --separator: rgba(60, 60, 67, 0.12);
-    --text: #1D1D1F;
-    --text-muted: #515154;
-    --text-subtle: #86868B;
-    --accent: #0071E3;
-    --accent-hover: #0077ED;
-    --accent-fg: #FFFFFF;
-    --toggle-on: #34C759;
-    --toggle-off: rgba(120, 120, 128, 0.22);
-    --panel-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.9), 0 10px 34px rgba(0, 0, 0, 0.075), 0 1px 3px rgba(0, 0, 0, 0.04);
-    --sheet-shadow: 0 24px 64px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.06);
+    color-scheme: light;
+    --build: #17181a;
+    --bg: #e9eaec;
+    --surface: rgb(250 250 251 / 0.9);
+    --surface-solid: #ffffff;
+    --fill: rgb(23 24 26 / 0.055);
+    --fill-strong: rgb(23 24 26 / 0.1);
+    --line: rgb(23 24 26 / 0.09);
+    --text: #17181a;
+    --on-ink: #ffffff;
+    --text-muted: #55585e;
+    --text-subtle: #696d74;
+    --shadow: 0 1px 2px rgb(20 22 28 / 0.05), 0 12px 32px -12px rgb(20 22 28 / 0.16);
+    --shadow-sheet: 0 2px 6px rgb(20 22 28 / 0.06), 0 28px 64px -16px rgb(20 22 28 / 0.3);
   }
 
   .theme-dark {
-    --bg: #0D0D0F;
-    --surface: rgba(28, 28, 30, 0.76);
-    --surface-strong: rgba(34, 34, 38, 0.94);
-    --surface-solid: #1C1C1E;
-    --surface-muted: rgba(118, 118, 128, 0.24);
-    --surface-hover: rgba(118, 118, 128, 0.34);
-    --group-bg: rgba(44, 44, 46, 0.72);
-    --border: rgba(255, 255, 255, 0.09);
-    --border-strong: rgba(255, 255, 255, 0.18);
-    --separator: rgba(255, 255, 255, 0.08);
-    --text: #F5F5F7;
-    --text-muted: #A1A1A6;
-    --text-subtle: #6E6E73;
-    --accent: #0A84FF;
-    --accent-hover: #2997FF;
-    --accent-fg: #FFFFFF;
-    --toggle-on: #30D158;
-    --toggle-off: rgba(120, 120, 128, 0.36);
-    --panel-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.12), 0 14px 42px rgba(0, 0, 0, 0.48), 0 1px 3px rgba(0, 0, 0, 0.3);
-    --sheet-shadow: 0 28px 72px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+    --bg: #1a1b1e;
+    --surface: rgb(38 39 43 / 0.92);
+    --surface-solid: #34363b;
+    --fill: rgb(255 255 255 / 0.06);
+    --fill-strong: rgb(255 255 255 / 0.12);
+    --line: rgb(255 255 255 / 0.09);
+    --text: #ecedef;
+    --on-ink: #1b1c1f;
+    --text-muted: #b2b5bb;
+    --text-subtle: #989ca4;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 14px 36px -12px rgb(0 0 0 / 0.5);
+    --shadow-sheet: 0 2px 8px rgb(0 0 0 / 0.3), 0 32px 72px -16px rgb(0 0 0 / 0.7);
   }
 
   html,
   body,
   #root {
-    margin: 0;
-    padding: 0;
     width: 100%;
     height: 100%;
     overflow: hidden;
     background: var(--bg);
     color: var(--text);
     font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.4;
     -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Guarantee zero blue focus border or outline anywhere on the 3D keyboard stage */
+  html {
+    font-size: 16px;
+  }
+
+  button,
+  label,
+  select {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+
+  /* The stage takes pointer focus for orbiting; it should never draw a ring. */
   canvas,
-  canvas:focus,
-  canvas:focus-visible,
-  canvas:active,
   .stage-canvas-root,
-  .stage-canvas-root:focus,
-  .stage-canvas-root:focus-visible,
-  .stage-canvas-root:active,
   .stage-canvas-root * {
     outline: none !important;
-    border: none !important;
-    box-shadow: none !important;
     -webkit-tap-highlight-color: transparent;
   }
 
-  button:focus-visible,
-  select:focus-visible,
-  input:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
-    outline-offset: 2px;
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 1ms !important;
+      animation-duration: 1ms !important;
+    }
   }
 }
 
-.font-display {
-  font-family: var(--font-display);
-}
-
-.font-mono-keeb {
-  font-family: var(--font-mono);
-}
-
-.hig-material {
+@utility panel {
   background: var(--surface);
-  border: 0.5px solid var(--border);
-  backdrop-filter: saturate(180%) blur(26px);
-  -webkit-backdrop-filter: saturate(180%) blur(26px);
-  box-shadow: var(--panel-shadow);
+  backdrop-filter: blur(24px);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
 }
 
-.hig-material-strong {
-  background: var(--surface-strong);
-  border: 0.5px solid var(--border);
-  backdrop-filter: saturate(180%) blur(32px);
-  -webkit-backdrop-filter: saturate(180%) blur(32px);
-  box-shadow: var(--sheet-shadow);
+@utility sheet {
+  background: color-mix(in srgb, var(--surface-solid) 70%, var(--bg));
+  border-radius: 16px;
+  box-shadow: var(--shadow-sheet);
 }
 
-.hig-group {
-  background: var(--group-bg);
-  border: 0.5px solid var(--border);
-  border-radius: 14px;
-}
-
-.hig-divider {
-  border-color: var(--separator);
-}
-
-.keeb-scroll {
+.scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: rgba(128, 128, 134, 0.32) transparent;
-}
-.keeb-scroll::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-.keeb-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.keeb-scroll::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 134, 0.32);
-  border-radius: 999px;
-}
-.keeb-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(128, 128, 134, 0.5);
+  scrollbar-color: var(--fill-strong) transparent;
 }
 
-/* Apple macOS-style hairline slider */
-input[type='range'].hig-slider {
-  -webkit-appearance: none;
+.slider {
   appearance: none;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--toggle-off);
-  outline: none;
+  height: 16px;
+  background: linear-gradient(var(--text), var(--text)) left / var(--value, 50%) 2px no-repeat,
+    linear-gradient(var(--fill-strong), var(--fill-strong)) center / 100% 2px no-repeat;
 }
-input[type='range'].hig-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
+.slider::-webkit-slider-thumb {
   appearance: none;
-  width: 15px;
-  height: 15px;
-  border-radius: 999px;
-  background: #FFFFFF;
-  border: 0.5px solid rgba(0, 0, 0, 0.12);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
-  cursor: pointer;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text);
 }
-input[type='range'].hig-slider::-moz-range-thumb {
-  width: 15px;
-  height: 15px;
-  border-radius: 999px;
-  background: #FFFFFF;
-  border: 0.5px solid rgba(0, 0, 0, 0.12);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
-  cursor: pointer;
+.slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
 }

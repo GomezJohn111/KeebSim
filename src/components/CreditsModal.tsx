@@ -1,63 +1,28 @@
-import { X } from 'lucide-react';
 import { useKeyboardStore } from '../store/useKeyboardStore';
+import { Modal } from './ui';
 
 export function CreditsModal() {
   const open = useKeyboardStore((s) => s.creditsModalOpen);
-  const setCreditsModalOpen = useKeyboardStore((s) => s.setCreditsModalOpen);
-
+  const setOpen = useKeyboardStore((s) => s.setCreditsModalOpen);
   if (!open) return null;
-
+  const link = 'text-ink underline underline-offset-2';
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/32 backdrop-blur-sm"
-      onClick={(e) => e.target === e.currentTarget && setCreditsModalOpen(false)}
-    >
-      <div className="hig-material-strong rounded-[26px] w-full max-w-md p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display font-bold text-[19px] tracking-[-0.02em] text-[var(--text)]">
-            Audio & Credits
-          </h2>
-          <button
-            type="button"
-            onClick={() => setCreditsModalOpen(false)}
-            className="p-1.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--surface-hover)] text-[var(--text-muted)] cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="hig-group p-4 space-y-3 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
-          <p>
-            <strong className="text-[var(--text)]">Base Switch Recordings (CC BY 4.0):</strong>{' '}
-            Keyboard sounds from{' '}
-            <a
-              href="https://mechvibes.com"
-              target="_blank"
-              rel="noreferrer"
-              className="underline text-[var(--accent)]"
-            >
-              Mechvibes
-            </a>{' '}
-            — Copyright &copy; Hai Nguyen, licensed under Creative Commons Attribution 4.0
-            International (CC BY 4.0).
-          </p>
-          <p>
-            <strong className="text-[var(--text)]">Procedural 3D & Acoustic Engine:</strong>{' '}
-            All 3D cases, acrylic stacks, foams, Tempest tape layers, tapered switch housings,
-            MX cross stems, stabilizers, sculpted keycaps, convex spacebars, artisans, and
-            real-time Web Audio DSP mods are generated procedurally in-browser.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setCreditsModalOpen(false)}
-          className="w-full py-2.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-[13px] font-semibold transition cursor-pointer"
-        >
-          Done
-        </button>
+    <Modal title="Credits" width={440} onClose={() => setOpen(false)}>
+      <div className="space-y-3 text-[13px] leading-relaxed text-muted">
+        <p>
+          The switch recordings come from{' '}
+          <a href="https://mechvibes.com" target="_blank" rel="noreferrer" className={link}>
+            Mechvibes
+          </a>
+          , © Hai Nguyen, used under{' '}
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className={link}>
+            CC BY 4.0
+          </a>
+          . They were trimmed, leveled and packed for KeebSim.
+        </p>
+        <p>The sound of the case, plate and foam is calculated from your build and layered over those recordings as you type.</p>
+        <p>The 3D parts and illustrations are drawn in code. Type is Instrument Sans and National Park, both under the SIL Open Font License.</p>
       </div>
-    </div>
+    </Modal>
   );
 }

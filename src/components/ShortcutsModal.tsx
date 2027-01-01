@@ -1,64 +1,42 @@
-import { X } from 'lucide-react';
 import { useKeyboardStore } from '../store/useKeyboardStore';
+import { Modal } from './ui';
 
-const SHORTCUTS: Array<[string, string]> = [
-  ['Tab', 'Cycle switches (Switches tab)'],
-  ['E', 'Toggle Exploded View'],
-  ['K', 'Hide / Show Keycaps'],
-  ['X', 'Toggle X-Ray Case'],
-  ['⌘Z / Ctrl+Z', 'Undo last build change'],
-  ['⇧⌘Z / Ctrl+Y', 'Redo build change'],
-  ['⌘\\ / Ctrl+\\', 'Show / Hide Inspector'],
-  ['1 – 5', 'Switch camera angles'],
-  ['?', 'Open Keyboard Shortcuts'],
-  ['Esc', 'Close active sheet'],
+const SHORTCUTS: Array<[string, string[]]> = [
+  ['Previous or next switch', ['[', ']']],
+  ['Exploded view', ['E']],
+  ['Hide keycaps', ['K']],
+  ['See-through case', ['X']],
+  ['Camera angles', ['1', '–', '5']],
+  ['Undo', ['⌘', 'Z']],
+  ['Redo', ['⇧', '⌘', 'Z']],
+  ['Hide panel', ['⌘', '\\']],
 ];
 
 export function ShortcutsModal() {
   const open = useKeyboardStore((s) => s.shortcutsModalOpen);
-  const setShortcutsModalOpen = useKeyboardStore((s) => s.setShortcutsModalOpen);
-
+  const setOpen = useKeyboardStore((s) => s.setShortcutsModalOpen);
   if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/32 backdrop-blur-sm"
-      onClick={(e) => e.target === e.currentTarget && setShortcutsModalOpen(false)}
-    >
-      <div className="hig-material-strong rounded-[26px] w-full max-w-sm p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display font-bold text-[19px] tracking-[-0.02em] text-[var(--text)]">
-            Keyboard Shortcuts
-          </h2>
-          <button
-            type="button"
-            onClick={() => setShortcutsModalOpen(false)}
-            className="p-1.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--surface-hover)] text-[var(--text-muted)] cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="hig-group divide-y hig-divider overflow-hidden">
-          {SHORTCUTS.map(([keys, desc]) => (
-            <div key={keys} className="flex items-center justify-between px-3.5 py-2.5 text-[12px]">
-              <span className="text-[var(--text-muted)]">{desc}</span>
-              <kbd className="font-mono-keeb text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--surface-muted)] text-[var(--text)]">
-                {keys}
-              </kbd>
-            </div>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShortcutsModalOpen(false)}
-          className="w-full py-2.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-[13px] font-semibold transition cursor-pointer"
-        >
-          Done
-        </button>
-      </div>
-    </div>
+    <Modal title="Shortcuts" width={380} onClose={() => setOpen(false)}>
+      <dl className="space-y-2.5">
+        {SHORTCUTS.map(([label, keys]) => (
+          <div key={label} className="flex items-center justify-between text-[13px]">
+            <dt className="text-muted">{label}</dt>
+            <dd className="flex items-center gap-1">
+              {keys.map((k) =>
+                k === '–' ? (
+                  <span key={k}>to</span>
+                ) : (
+                  <kbd key={k} className="flex h-6 min-w-6 items-center justify-center rounded-md bg-solid px-1.5 font-sans text-[12px] shadow-[0_0_0_1px_var(--line),0_1.5px_0_1px_var(--line)]">
+                    {k}
+                  </kbd>
+                )
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-5 text-[12px] text-subtle">On Windows and Linux, use Ctrl in place of ⌘. Every other key just plays.</p>
+    </Modal>
   );
 }
