@@ -27,20 +27,20 @@ interface PlateAcoustics {
 }
 
 const PLATE: Record<KeyboardConfig['plate'], PlateAcoustics> = {
-  aluminum: { hz: 1180, t60: 0.07, gain: 0.5 },
+  aluminum: { hz: 1120, t60: 0.07, gain: 0.5 },
   brass: { hz: 1420, t60: 0.11, gain: 0.58 },
   'carbon-fiber': { hz: 1330, t60: 0.055, gain: 0.52 },
-  fr4: { hz: 930, t60: 0.05, gain: 0.5 },
-  polycarbonate: { hz: 720, t60: 0.034, gain: 0.46 },
-  pom: { hz: 610, t60: 0.03, gain: 0.5 },
+  fr4: { hz: 780, t60: 0.05, gain: 0.5 },
+  polycarbonate: { hz: 520, t60: 0.058, gain: 0.54 },
+  pom: { hz: 430, t60: 0.06, gain: 0.58 },
 };
 
 const CASE: Record<KeyboardConfig['case']['material'], PlateAcoustics> = {
-  aluminum: { hz: 265, t60: 0.13, gain: 0.44 },
-  polycarbonate: { hz: 205, t60: 0.075, gain: 0.5 },
-  acrylic: { hz: 250, t60: 0.1, gain: 0.52 },
-  wood: { hz: 178, t60: 0.065, gain: 0.58 },
-  abs: { hz: 320, t60: 0.08, gain: 0.48 },
+  aluminum: { hz: 290, t60: 0.12, gain: 0.46 },
+  polycarbonate: { hz: 255, t60: 0.08, gain: 0.56 },
+  acrylic: { hz: 285, t60: 0.1, gain: 0.54 },
+  wood: { hz: 262, t60: 0.085, gain: 0.66 },
+  abs: { hz: 340, t60: 0.08, gain: 0.48 },
 };
 
 /** Frequency ratios for a stiff rectangular panel. Inharmonic, which is what stops it sounding like a tone. */
@@ -68,37 +68,43 @@ export function getBoardModes(config: KeyboardConfig, size: KeySize, kind: Strik
   const capHz = ((abs ? 2650 : 2180) * sizeDrop) / Math.pow(CAP_HEIGHT[keycaps.profile], 0.75);
   const capT60 = (abs ? 0.03 : 0.02) * (size === 'space' ? 1.7 : 1);
   [1, 1.62, 2.38].forEach((r, i) =>
-    modes.push({ hz: capHz * r * (isUp ? 1.12 : 1), t60: capT60 / Math.sqrt(r), gain: (isUp ? 0.5 : 0.34) / (i + 1) })
+    modes.push({ hz: capHz * r * (isUp ? 1.12 : 1), t60: capT60 / Math.sqrt(r), gain: (isUp ? 0.5 : 0.34) / (i + 1) / Math.pow(CAP_HEIGHT[keycaps.profile], 1.4) })
   );
 
   // Plate: takes the bottom-out directly. Foam against it shortens the ring.
   const plate = PLATE[config.plate];
   const plateDamp = (mods.plateFoam ? 0.55 : 1) * (mods.peSwitchPad ? 0.85 : 1) * (config.case.mount === 'gasket' ? 0.88 : 1);
+  // Soft plates flex as a whole. Their upper modes hardly speak.
+  const rolloff = config.plate === 'pom' || config.plate === 'polycarbonate' ? 1.5 : 0.8;
   PANEL_RATIOS.forEach((r, i) =>
     modes.push({
       hz: plate.hz * r * (size === 'space' ? 0.86 : 1),
       t60: (plate.t60 * plateDamp) / Math.pow(r, 0.9),
-      gain: (plate.gain * (isUp ? 0.55 : 1)) / Math.pow(i + 1, 0.8),
+      gain: (plate.gain * (isUp ? 0.55 : 1)) / Math.pow(i + 1, rolloff),
     })
   );
 
   // PE pad: a taut film under the switches that adds the "marble" pop around 1.3-2 kHz.
+  //     A soft plate or a tall, heavy cap lands too gently to excite it, so the pop gives way to thock.
   if (mods.peSwitchPad && !isUp) {
-    modes.push({ hz: size === 'space' ? 980 : 1340, t60: 0.028, gain: 0.5 });
-    modes.push({ hz: size === 'space' ? 1510 : 2060, t60: 0.02, gain: 0.3 });
+    const pop = { aluminum: 1, brass: 1, 'carbon-fiber': 1, fr4: 0.9, polycarbonate: 0.55, pom: 0.34 }[config.plate];
+    const g = pop / CAP_HEIGHT[keycaps.profile];
+    modes.push({ hz: size === 'space' ? 980 : 1340, t60: 0.024, gain: 0.44 * g });
+    modes.push({ hz: size === 'space' ? 1510 : 2060, t60: 0.016, gain: 0.24 * g });
   }
 
-  // Case: the hollow body. Foam, tape and a softer mount all take energy out of it.
+  // Case: the hollow body, and where thock lives. Foam and tape shorten its ring far more than they quieten
+  // the first hit, which is why a stuffed board sounds deep and dry rather than thin.
   const body = CASE[config.case.material];
   const foamDamp = { none: 1, eva: 0.62, poron: 0.52, silicone: 0.34 }[foam];
-  const mount = { gasket: 0.66, top: 0.9, tray: 1.1 }[config.case.mount];
+  const mount = { gasket: 0.84, top: 0.9, tray: 1.1 }[config.case.mount];
   const slim = config.formFactor === 'low-profile' ? 1.5 : 1;
   const tape = 1 - mods.tapeModLayers * 0.05;
   PANEL_RATIOS.slice(0, 4).forEach((r, i) =>
     modes.push({
       hz: body.hz * r * slim * tape,
       t60: (body.t60 * (0.35 + foamDamp * 0.65)) / Math.pow(r, 0.7),
-      gain: (body.gain * mount * (0.45 + foamDamp * 0.55) * (isUp ? 0.3 : 1) * (size === 'space' ? 1.45 : 1)) / (i * 0.7 + 1),
+      gain: (body.gain * mount * (0.74 + foamDamp * 0.26) * (isUp ? 0.3 : 1) * (size === 'space' ? 1.45 : 1)) / (i * 0.7 + 1),
     })
   );
 
@@ -137,7 +143,10 @@ export function contactMs(config: KeyboardConfig, kind: StrikeKind): number {
   let ms = kind === 'up' ? 0.26 : 0.34;
   ms *= 1 + sw.dsp.dampening * 3.2;
   if (config.switch.lubed) ms *= 1.28;
-  if (config.plate === 'pom' || config.plate === 'polycarbonate') ms *= 1.15;
+  if (config.plate === 'pom') ms *= 1.5;
+  if (config.plate === 'polycarbonate') ms *= 1.32;
+  if (config.mods.plateFoam) ms *= 1.1;
+  ms *= Math.sqrt(CAP_HEIGHT[config.keycaps.profile]);
   if (config.plate === 'brass') ms *= 0.86;
   if (config.keycaps.material === 'pbt') ms *= 1.08;
   return ms;

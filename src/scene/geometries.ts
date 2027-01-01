@@ -206,22 +206,39 @@ export function getKeycapBodyGeometry(
 
 /** MX-style upper housing: a stepped skirt, sloped walls and an open stem well. */
 export function getSwitchTopHousingGeometry(): THREE.BufferGeometry {
-  return cachedGeometry('sw_top', () =>
-    loft([
+  return cachedGeometry('sw_top', () => {
+    const flange = loft([
       { hw: 0.288, hd: 0.288, r: 0.03, y: -0.085 },
       { hw: 0.29, hd: 0.29, r: 0.035, y: -0.03 },
-      { hw: 0.282, hd: 0.282, r: 0.035, y: -0.02 },
-      { hw: 0.262, hd: 0.27, r: 0.035, y: -0.014 },
-      { hw: 0.216, hd: 0.226, r: 0.035, y: 0.07 },
-      { hw: 0.206, hd: 0.216, r: 0.032, y: 0.082 },
-      { hw: 0.194, hd: 0.204, r: 0.03, y: 0.086 },
-      { hw: 0.136, hd: 0.15, r: 0.03, y: 0.086 },
-      { hw: 0.132, hd: 0.146, r: 0.028, y: 0.098 },
-      { hw: 0.124, hd: 0.138, r: 0.026, y: 0.1 },
-      { hw: 0.116, hd: 0.13, r: 0.022, y: 0.094 },
-      { hw: 0.112, hd: 0.126, r: 0.02, y: 0.0 },
-    ])
-  );
+      { hw: 0.282, hd: 0.282, r: 0.035, y: -0.018 },
+    ]);
+    // The tower stops short of the front, leaving the light well between its two corner buttresses.
+    const tower = loft([
+      { hw: 0.262, hd: 0.212, r: 0.02, y: -0.03, z: -0.058 },
+      { hw: 0.214, hd: 0.19, r: 0.022, y: 0.076, z: -0.034 },
+      { hw: 0.204, hd: 0.181, r: 0.02, y: 0.086, z: -0.034 },
+      { hw: 0.142, hd: 0.118, r: 0.016, y: 0.086 },
+      { hw: 0.138, hd: 0.114, r: 0.014, y: 0.0 },
+    ]);
+    const buttress = (side: 1 | -1) => {
+      const g = new THREE.BufferGeometry();
+      const ring = (x: number, lean: number) =>
+        [[x + lean, -0.02, 0.27], [x, 0.082, 0.145], [x + lean, -0.02, 0.145]] as const;
+      const outer = ring(side * 0.208, side * 0.05);
+      const inner = ring(side * 0.172, side * 0.03);
+      const quad = (p: readonly number[], q: readonly number[], r: readonly number[], t: readonly number[]) => [p, q, r, p, r, t];
+      let tris = [
+        outer[0], outer[2], outer[1],
+        inner[0], inner[1], inner[2],
+        ...quad(outer[0], outer[1], inner[1], inner[0]),
+      ];
+      if (side < 0) tris = tris.map((_, i) => tris[i - (i % 3) + (2 - (i % 3))]);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3));
+      g.computeVertexNormals();
+      return g;
+    };
+    return mergeGeometries([flange.toNonIndexed(), tower.toNonIndexed(), buttress(1), buttress(-1)]);
+  });
 }
 
 /** Lower housing with the lip that rests on the plate. */
@@ -239,39 +256,63 @@ export function getSwitchBottomHousingGeometry(): THREE.BufferGeometry {
   );
 }
 
-export type StemShape = 'mx' | 'box' | 'choc';
+/**
+ * How the top of the stem is built:
+ * `mx` a bare cross on a slab, `box` a full square dust wall, `walled` a wall at each corner,
+ * `round` a circular dust wall, `choc` a flat slab with two slots for the keycap's legs.
+ */
+export type StemShape = 'mx' | 'box' | 'walled' | 'round' | 'choc';
 
-/** Which stem a switch uses. Kailh Box stems have a dust wall; Choc stems are two prongs. */
 export function getStemShape(switchId: string): StemShape {
   if (switchId.startsWith('box-')) return 'box';
   if (switchId.startsWith('choc-')) return 'choc';
+  if (switchId.startsWith('gateron-lp-')) return 'round';
+  if (switchId.startsWith('akko-') || switchId.startsWith('lichicx-')) return 'walled';
   return 'mx';
 }
 
 export function getStemGeometry(shape: StemShape): THREE.BufferGeometry {
   return cachedGeometry(`sw_stem_${shape}`, () => {
-    const slider = loft([
-      { hw: 0.104, hd: 0.118, r: 0.018, y: -0.12 },
-      { hw: 0.104, hd: 0.118, r: 0.018, y: -0.055 },
-      { hw: 0.098, hd: 0.112, r: 0.018, y: -0.048 },
-    ]);
-    const post = (w: number, d: number, x = 0, z = 0) => {
+    const block = (w: number, d: number, y0: number, y1: number, x = 0, z = 0, r = 0.006) => {
       const g = loft([
-        { hw: w, hd: d, r: 0.007, y: -0.06 },
-        { hw: w, hd: d, r: 0.007, y: 0.088 },
-        { hw: w - 0.007, hd: d - 0.007, r: 0.005, y: 0.095 },
+        { hw: w, hd: d, r, y: y0 },
+        { hw: w, hd: d, r, y: y1 - 0.006 },
+        { hw: w - 0.006, hd: d - 0.006, r: Math.max(0.002, r - 0.004), y: y1 },
       ]);
       g.translate(x, 0, z);
       return g;
     };
-    const parts = [slider];
     if (shape === 'choc') {
-      parts.push(post(0.02, 0.042, -0.072), post(0.02, 0.042, 0.072));
-    } else {
-      parts.push(post(0.025, 0.084), post(0.084, 0.021));
-      if (shape === 'box') {
-        parts.push(post(0.118, 0.014, 0, 0.11), post(0.118, 0.014, 0, -0.11), post(0.014, 0.11, 0.11), post(0.014, 0.11, -0.11));
+      // Three bars with the slots left open between them, tied together front and back.
+      const parts = [
+        block(0.19, 0.084, -0.12, 0.0, 0, 0, 0.014),
+        block(0.086, 0.084, -0.02, 0.06),
+        block(0.03, 0.084, -0.02, 0.06, 0.16),
+        block(0.03, 0.084, -0.02, 0.06, -0.16),
+      ];
+      for (const x of [-0.108, 0.108]) for (const z of [-0.07, 0.07]) parts.push(block(0.024, 0.014, -0.02, 0.06, x, z));
+      return mergeGeometries(parts.map((p) => p.toNonIndexed()));
+    }
+    const parts = [
+      block(0.134, 0.108, -0.12, -0.036, 0, 0, 0.012),
+      block(0.021, 0.079, -0.05, 0.095),
+      block(0.079, 0.025, -0.05, 0.095),
+    ];
+    if (shape === 'box') {
+      parts.push(block(0.126, 0.014, -0.05, 0.092, 0, 0.112), block(0.126, 0.014, -0.05, 0.092, 0, -0.112));
+      parts.push(block(0.014, 0.112, -0.05, 0.092, 0.112), block(0.014, 0.112, -0.05, 0.092, -0.112));
+    } else if (shape === 'walled') {
+      for (const sz of [-1, 1]) {
+        parts.push(block(0.126, 0.012, -0.05, 0.092, 0, sz * 0.112));
+        for (const sx of [-1, 1]) parts.push(block(0.012, 0.036, -0.05, 0.092, sx * 0.114, sz * 0.08));
       }
+    } else if (shape === 'round') {
+      const wall = new THREE.LatheGeometry(
+        [[0.1, -0.05], [0.1, 0.088], [0.122, 0.088], [0.122, -0.05]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(),
+        36
+      );
+      wall.deleteAttribute('uv');
+      parts.push(wall);
     }
     return mergeGeometries(parts.map((p) => p.toNonIndexed()));
   });

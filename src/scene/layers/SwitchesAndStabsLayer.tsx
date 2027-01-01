@@ -42,7 +42,7 @@ export function SwitchesAndStabsLayer({
   const stemY = isLowProfile ? 0.205 : 0.34;
   const stemScaleY = isLowProfile ? 0.65 : 1;
   const filmY = isLowProfile ? 0.09 : 0.16;
-  const ledY = isLowProfile ? 0.152 : 0.288;
+  const ledY = isLowProfile ? 0.116 : 0.214;
   const stabY = isLowProfile ? 0.07 : 0.12;
   const stabScaleY = isLowProfile ? 0.65 : 1;
   const stemTravel = isLowProfile ? -0.075 : -0.11;
@@ -94,8 +94,8 @@ export function SwitchesAndStabsLayer({
       filmRef.current?.setMatrixAt(i, dummy.matrix);
 
       // Offset LED slightly forward in the key's rotated local frame
-      const lx = Math.sin(t.rotY) * 0.176;
-      const lz = Math.cos(t.rotY) * 0.176;
+      const lx = Math.sin(t.rotY) * 0.2;
+      const lz = Math.cos(t.rotY) * 0.2;
       dummy.position.set(wx + lx, ledY, wz + lz);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
@@ -181,6 +181,8 @@ export function SwitchesAndStabsLayer({
         : '#B7BDC6';
   const wireColor = config.stabilizers === 'stock' ? '#D6DCE3' : '#B8A068';
 
+  const bottomOpacity = sw.bottomOpacity ?? sw.housingOpacity;
+
   return (
     <group ref={groupRef} position={[0, baseY, 0]}>
       {/* Bottom housings */}
@@ -189,8 +191,8 @@ export function SwitchesAndStabsLayer({
           color={sw.housingBottomColor}
           roughness={0.42}
           metalness={0.08}
-          transparent={sw.housingOpacity < 1}
-          opacity={sw.housingOpacity}
+          transparent={bottomOpacity < 1}
+          opacity={bottomOpacity}
         />
       </instancedMesh>
 
@@ -222,7 +224,7 @@ export function SwitchesAndStabsLayer({
 
       {/* Per-Key RGB Lenses */}
       <instancedMesh ref={ledRef} args={[undefined, undefined, count]}>
-        <boxGeometry args={[0.16, 0.04, 0.044]} />
+        <boxGeometry args={[0.19, 0.03, 0.07]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
 

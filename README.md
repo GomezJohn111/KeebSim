@@ -6,7 +6,7 @@ Build a custom mechanical keyboard in 3D and hear how every part changes its sou
 
 - **Layout:** 12 layouts from a number pad to full size, including Alice and two splits, in full height or low profile.
 - **Case:** aluminum, polycarbonate, stacked acrylic, walnut or ABS, with color, finish and mount.
-- **Switches:** 34 switches with an interactive cutaway, force curve, lube and films.
+- **Switches:** 34 switches drawn from photos and specs of the real ones, with an interactive cutaway, force curve, lube and films.
 - **Keycaps:** five profiles, PBT or ABS, colorways, per-key painting, Mac or Windows legends and sculpted Escape keys.
 - **Inside:** plate, foams, PE pad, tape and stabilizers.
 - **Desk:** surface and lighting.

@@ -215,6 +215,8 @@ export interface SwitchSpec {
   housingTopColor: string;
   housingBottomColor: string;
   housingOpacity: number;
+  /** Set when the lower half isn't the same plastic as the top. */
+  bottomOpacity?: number;
   stemColor: string;
   baseSamplePack: string;
   dsp: {
@@ -245,6 +247,8 @@ export interface AcousticProfile {
   highGainDb: number;
   highFreq: number;
   lowpassHz: number;
+  /** 0 is a bright clack, 1 a deep thock. */
+  warmth: number;
   pingGain: number;
   pingFreq: number;
   pePopGain: number;

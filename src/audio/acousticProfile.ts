@@ -37,6 +37,12 @@ const PLATE_WEIGHT_G: Record<KeyboardConfig['plate'], number> = {
   pom: 52,
 };
 
+/** Leaves the middle of a score alone and eases it toward the ends, so stacked mods still read differently. */
+function score(v: number, min: number): number {
+  const eased = v > 65 ? 65 + 34 * (1 - Math.exp(-(v - 65) / 62)) : v;
+  return Math.round(clamp(eased, min, 99));
+}
+
 export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile {
   const sw = getSwitchById(config.switch.id);
 
@@ -339,74 +345,67 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
     insights.unshift(`${sw.shortName} click mechanism produces crisp high-frequency snap`);
   }
 
-  lowpassHz = clamp(lowpassHz, 2400, 15000);
+  // How far the build leans from clack to thock. Damping takes the top off the recorded impact and lets
+  // the body of the board carry the sound; a filter alone would only make a clack duller.
+  const warmth = sw.dsp.clickBar > 0.3 ? 0 : clamp((lowDb - highDb - 6) / 30, 0, 1);
+  lowpassHz *= Math.pow(0.1, warmth);
+
+  lowpassHz = clamp(lowpassHz, 1300, 15000);
   cavityWet = clamp(cavityWet, 0.02, 0.48);
   cavityDecayMs = clamp(cavityDecayMs, 32, 180);
   pitchMult = clamp(pitchMult, 0.72, 1.32);
 
   // User-facing signature scores (0..100)
-  const thock = Math.round(
-    clamp(52 + lowDb * 5.2 - (pitchMult - 0.95) * 95 - sw.dsp.clickBar * 28, 10, 99)
+  const thock = score(30 + warmth * 92 + (0.95 - pitchMult) * 60, 10);
+  const clack = score(74 - warmth * 74 + highDb * 1.6 + (pitchMult - 0.95) * 60, 10);
+  const creamy = score(
+    36 +
+      (config.switch.lubed ? 22 : 0) +
+      (config.mods.peSwitchPad ? 14 : 0) +
+      config.mods.tapeModLayers * 6 +
+      (config.mods.caseFoam !== 'none' ? 12 : -8) +
+      (config.case.mount === 'gasket' ? 10 : 0) -
+      stabRattleGain * 28 -
+      sw.dsp.clickBar * 35,
+    8
   );
-  const clack = Math.round(
-    clamp(48 + highDb * 5.5 + (pitchMult - 0.95) * 90 + sw.dsp.clickBar * 22, 10, 99)
+  const poppy = score(
+    34 +
+      (config.mods.peSwitchPad ? 32 : 0) +
+      midDb * 4.5 +
+      (config.mods.tapeModLayers > 0 ? 10 : 0) +
+      (config.plate === 'fr4' || config.plate === 'polycarbonate' ? 8 : 0),
+    10
   );
-  const creamy = Math.round(
-    clamp(
-      36 +
-        (config.switch.lubed ? 22 : 0) +
-        (config.mods.peSwitchPad ? 14 : 0) +
-        config.mods.tapeModLayers * 6 +
-        (config.mods.caseFoam !== 'none' ? 12 : -8) +
-        (config.case.mount === 'gasket' ? 10 : 0) -
-        stabRattleGain * 28 -
-        sw.dsp.clickBar * 35,
-      8,
-      99
-    )
-  );
-  const poppy = Math.round(
-    clamp(
-      34 +
-        (config.mods.peSwitchPad ? 32 : 0) +
-        midDb * 4.5 +
-        (config.mods.tapeModLayers > 0 ? 10 : 0) +
-        (config.plate === 'fr4' || config.plate === 'polycarbonate' ? 8 : 0),
-      10,
-      99
-    )
-  );
-  const quiet = Math.round(
-    clamp(
-      24 +
-        sw.dsp.dampening * 65 +
-        (config.mods.caseFoam === 'silicone'
-          ? 20
-          : config.mods.caseFoam === 'poron'
-            ? 14
-            : config.mods.caseFoam === 'eva'
-              ? 10
-              : -12) +
-        (config.mods.plateFoam ? 10 : 0) +
-        (config.switch.lubed ? 8 : 0) -
-        sw.dsp.clickBar * 40,
-      5,
-      99
-    )
+  const quiet = score(
+    24 +
+      sw.dsp.dampening * 65 +
+      (config.mods.caseFoam === 'silicone'
+        ? 20
+        : config.mods.caseFoam === 'poron'
+          ? 14
+          : config.mods.caseFoam === 'eva'
+            ? 10
+            : -12) +
+      (config.mods.plateFoam ? 10 : 0) +
+      (config.switch.lubed ? 8 : 0) -
+      sw.dsp.clickBar * 40,
+    5
   );
 
   let descriptor = 'Balanced Clack';
   if (quiet >= 78) descriptor = 'Whisper Silent';
   else if (clickBarGain >= 0.45) descriptor = 'Crisp Clicky';
+  else if (warmth >= 0.82) descriptor = 'Deep Thock';
   else if (creamy >= 76 && poppy >= 70) descriptor = 'Creamy Marble';
-  else if (creamy >= 74 && thock >= 72) descriptor = 'Creamy Thock';
-  else if (thock >= 76) descriptor = 'Deep Thock';
+  else if (creamy >= 74 && warmth >= 0.45) descriptor = 'Creamy Thock';
+  else if (warmth >= 0.55) descriptor = 'Deep Thock';
   else if (poppy >= 75) descriptor = 'Marbly Pop';
   else if (clack >= 74) descriptor = 'Bright Clack';
   else if (thock > clack) descriptor = 'Warm Thock';
 
   const estimatedPeakHz = Math.round(
-    clamp(480 * Math.pow(pitchMult, 1.8) + highDb * 16 - lowDb * 9, 210, 1380)
+    clickBarGain > 0.3 ? 5200 * pitchMult : 1900 * Math.pow(0.22, warmth) * Math.sqrt(pitchMult)
   );
 
   const caseWeightMult = config.formFactor === 'low-profile' ? 0.62 : 1.0;
@@ -420,13 +419,14 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
   return {
     pitchMult,
     lowGainDb: clamp(lowDb, -8, 12),
-    lowFreq: 210,
+    lowFreq: 360,
     midGainDb: clamp(midDb, -6, 11),
     midFreq: config.mods.peSwitchPad ? 1240 : 980,
     midQ: config.mods.peSwitchPad ? 2.4 : 1.4,
     highGainDb: clamp(highDb, -10, 10),
     highFreq: 3400,
     lowpassHz,
+    warmth,
     pingGain: clamp(pingGain, 0, 0.35),
     pingFreq,
     pePopGain,

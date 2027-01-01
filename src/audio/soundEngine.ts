@@ -113,7 +113,12 @@ class SoundEngine {
       this.convolver.connect(this.reverbReturn);
       this.reverbReturn.connect(this.masterGain);
 
-      this.masterGain.connect(this.compressor);
+      // The recordings carry some desk rumble. Keys have nothing useful that low, and it muddies thock.
+      const rumble = this.ctx.createBiquadFilter();
+      rumble.type = 'highpass';
+      rumble.frequency.value = 150;
+      rumble.Q.value = 0.6;
+      this.masterGain.connect(rumble).connect(this.compressor);
       this.createSoftCeiling(this.ctx, this.compressor).connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
 
@@ -423,16 +428,19 @@ class SoundEngine {
     this.preloadPack(sw.baseSamplePack);
     this.updateCavityIr(ctx, profile.cavityDecayMs, Math.max(0, (profile.highGainDb + 6) / 16));
 
+    const { warmth } = profile;
     const now = ctx.currentTime;
 
     const low = ctx.createBiquadFilter();
-    low.type = 'lowshelf';
+    // Thock sits around 200-600 Hz. A shelf would lift the desk rumble below that as well.
+    low.type = 'peaking';
+    low.Q.value = 0.7;
     low.frequency.value = profile.lowFreq;
-    low.gain.value = profile.lowGainDb * EQ_AMOUNT * 0.5;
+    low.gain.value = profile.lowGainDb * EQ_AMOUNT * (0.5 + warmth * 0.5);
 
     const mid = ctx.createBiquadFilter();
     mid.type = 'peaking';
-    mid.frequency.value = profile.midFreq * (isSpace ? 0.78 : 1);
+    mid.frequency.value = profile.midFreq * (isSpace ? 0.78 : 1) * (1 - warmth * 0.5);
     mid.Q.value = profile.midQ;
     mid.gain.value = profile.midGainDb * EQ_AMOUNT;
 
@@ -504,12 +512,12 @@ class SoundEngine {
     if (buffer && slice) {
       impact = slice[2] / rate;
       const start = slice[0] + (this.decoderDelay.get(sw.baseSamplePack) ?? 0);
-      this.playBuffer(ctx, buffer, low, 1, now, rate, start, slice[1]);
+      this.playBuffer(ctx, buffer, low, 1 - warmth * 0.3, now, rate, start, slice[1]);
     }
 
     // 2. The board ringing underneath it, lined up with the recorded impact.
     //    Carries the sound alone until the recording has loaded.
-    const strikeGain = (isDown ? 0.62 : 0.34) * (buffer ? 1 : 1.8) * (0.9 + Math.random() * 0.2);
+    const strikeGain = (isDown ? 0.62 + warmth * 0.75 : 0.34 + warmth * 0.2) * (buffer ? 1 : 1.8) * (0.9 + Math.random() * 0.2);
     this.playBuffer(ctx, this.getStrike(ctx, config, size, kind), strokeGain, strikeGain, now + impact, 0.99 + Math.random() * 0.02);
 
     // 3. Click mechanism. Click bars snap both ways; a click jacket only on the way down.
