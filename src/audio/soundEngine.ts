@@ -2,7 +2,8 @@ import { getSwitchById } from '../data/catalog';
 import { getLayoutGeometry } from '../data/layouts';
 import { AutoPlayPattern, KeyboardConfig, KeyDef } from '../types/keyboard';
 import { computeAcousticProfile } from './acousticProfile';
-import { KeySize, keyVoice, renderClick, renderStrike, StrikeKind } from './modalSynth';
+import { getToneBands, KeySize, keyVoice, renderClick, renderScratch, renderStrike, StrikeKind } from './modalSynth';
+import { getSwitchVoice } from './switchVoice';
 
 /** [start, duration, time of the impact within the slice], in seconds. */
 type Slice = [number, number, number];
@@ -27,7 +28,7 @@ type SpriteManifest = Record<string, SpriteManifestEntry>;
 const MARKER_SEC = 0.03;
 const STRIKE_VARIANTS = 4;
 /** The strike model already carries most of a build's tone, so the EQ only needs to lean the recording toward it. */
-const EQ_AMOUNT = 0.45;
+const EQ_AMOUNT = 0.5;
 const MAKEUP = 2.8;
 
 /** MP3 decoders disagree about how much silence they leave at the start, so measure it. */
@@ -466,6 +467,17 @@ class SoundEngine {
     const force = pace * (0.9 + Math.random() * 0.2);
     strokeGain.gain.value = MAKEUP * profile.overallGain * (isDown ? 1 : 0.5) * force;
 
+    // Each part leaves its own mark on the recording, which is shared between several switches.
+    const bands = getToneBands(config).map(({ hz, q, db }) => {
+      const f = ctx.createBiquadFilter();
+      f.type = 'peaking';
+      f.frequency.value = Math.min(hz, ctx.sampleRate * 0.45);
+      f.Q.value = q;
+      f.gain.value = db;
+      return f;
+    });
+    const recording = bands.reduceRight<AudioNode>((next, f) => (f.connect(next), f), low);
+
     low.connect(mid);
     mid.connect(high);
     high.connect(lp);
@@ -486,6 +498,7 @@ class SoundEngine {
 
     window.setTimeout(() => {
       try {
+        bands.forEach((f) => f.disconnect());
         low.disconnect();
         mid.disconnect();
         high.disconnect();
@@ -512,30 +525,36 @@ class SoundEngine {
     if (buffer && slice) {
       impact = slice[2] / rate;
       const start = slice[0] + (this.decoderDelay.get(sw.baseSamplePack) ?? 0);
-      this.playBuffer(ctx, buffer, low, 1 - warmth * 0.3, now, rate, start, slice[1]);
+      this.playBuffer(ctx, buffer, recording, (0.64 - warmth * 0.2) * (sw.dsp.dampening > 0.4 ? 0.6 : 1), now, rate, start, slice[1]);
     }
 
     // 2. The board ringing underneath it, lined up with the recorded impact.
     //    Carries the sound alone until the recording has loaded.
-    const strikeGain = (isDown ? 0.62 + warmth * 0.75 : 0.34 + warmth * 0.2) * (buffer ? 1 : 1.8) * (0.9 + Math.random() * 0.2);
+    const strikeGain = (isDown ? 0.8 + warmth * 0.62 : 0.5 + warmth * 0.2) * (buffer ? 1 : 1.8) * (0.9 + Math.random() * 0.2);
     this.playBuffer(ctx, this.getStrike(ctx, config, size, kind), strokeGain, strikeGain, now + impact, 0.99 + Math.random() * 0.02);
+
+    const voice = getSwitchVoice(sw);
+    if (isDown) {
+      const grain = this.cachedBuffer(ctx, `scratch_${size}_${this.strikeIdx}`, () => renderScratch(config, ctx.sampleRate, this.strikeIdx + 1));
+      this.playBuffer(ctx, grain, strokeGain, 0.5 * (1 - warmth * 0.5), now + Math.max(0, impact - 0.02));
+    }
 
     // 3. Click mechanism. Click bars snap both ways; a click jacket only on the way down.
     if (profile.clickBarGain > 0.05) {
-      const heavy = sw.id !== 'mx-blue';
+      const heavy = !sw.id.startsWith('mx-');
       if (isDown || heavy) {
         const variant = Math.floor(Math.random() * 3);
-        const click = this.cachedBuffer(ctx, `click_${heavy}_${variant}`, () => renderClick(ctx.sampleRate, variant + 1, heavy));
+        const click = this.cachedBuffer(ctx, `click_${heavy}_${variant}`, () => renderClick(ctx.sampleRate, variant + 1, heavy, voice));
         const amp = profile.clickBarGain * (isDown ? 0.55 : 0.3) * (heavy ? 1 : 0.5) * force;
         // The snap happens at actuation, just before the key bottoms out.
-        this.playBuffer(ctx, click, panner, amp, now + Math.max(0, impact - 0.005), 0.96 + Math.random() * 0.08);
+        this.playBuffer(ctx, click, panner, amp, now + Math.max(0, impact - voice.bumpLead), 0.96 + Math.random() * 0.08);
       }
     }
 
     // 4. Tactile bump: the stem leg knocking past the leaf on the way down
     if (isDown && profile.tactileGain > 0.15) {
       const bump = this.getStrike(ctx, config, size, 'up');
-      this.playBuffer(ctx, bump, strokeGain, profile.tactileGain * 0.16, now, 1.1);
+      this.playBuffer(ctx, bump, strokeGain, profile.tactileGain * 0.34, now + Math.max(0, impact - voice.bumpLead), 1.1);
     }
 
     // 5. Stabilizer wire rattle on large stabilized keys

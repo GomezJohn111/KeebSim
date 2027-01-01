@@ -1,5 +1,6 @@
 import { getSwitchById } from '../data/catalog';
 import { KeyboardConfig } from '../types/keyboard';
+import { getSwitchVoice, SwitchVoice } from './switchVoice';
 
 /**
  * Modal synthesis of the board itself.
@@ -18,6 +19,8 @@ export interface Mode {
   /** Seconds for the mode to fall by 60 dB. */
   t60: number;
   gain: number;
+  /** Struck directly by the stem or finger, so a soft plate underneath doesn't dull it. Contact time in ms. */
+  directMs?: number;
 }
 
 interface PlateAcoustics {
@@ -27,20 +30,20 @@ interface PlateAcoustics {
 }
 
 const PLATE: Record<KeyboardConfig['plate'], PlateAcoustics> = {
-  aluminum: { hz: 1120, t60: 0.07, gain: 0.5 },
-  brass: { hz: 1420, t60: 0.11, gain: 0.58 },
-  'carbon-fiber': { hz: 1330, t60: 0.055, gain: 0.52 },
-  fr4: { hz: 780, t60: 0.05, gain: 0.5 },
-  polycarbonate: { hz: 520, t60: 0.058, gain: 0.54 },
-  pom: { hz: 430, t60: 0.06, gain: 0.58 },
+  aluminum: { hz: 1120, t60: 0.072, gain: 0.52 },
+  brass: { hz: 1560, t60: 0.13, gain: 0.66 },
+  'carbon-fiber': { hz: 1360, t60: 0.048, gain: 0.6 },
+  fr4: { hz: 800, t60: 0.046, gain: 0.54 },
+  polycarbonate: { hz: 540, t60: 0.056, gain: 0.6 },
+  pom: { hz: 400, t60: 0.05, gain: 0.66 },
 };
 
 const CASE: Record<KeyboardConfig['case']['material'], PlateAcoustics> = {
-  aluminum: { hz: 290, t60: 0.12, gain: 0.46 },
-  polycarbonate: { hz: 255, t60: 0.08, gain: 0.56 },
-  acrylic: { hz: 285, t60: 0.1, gain: 0.54 },
-  wood: { hz: 262, t60: 0.085, gain: 0.66 },
-  abs: { hz: 340, t60: 0.08, gain: 0.48 },
+  aluminum: { hz: 318, t60: 0.13, gain: 0.46 },
+  polycarbonate: { hz: 232, t60: 0.082, gain: 0.62 },
+  acrylic: { hz: 292, t60: 0.115, gain: 0.58 },
+  wood: { hz: 250, t60: 0.07, gain: 0.7 },
+  abs: { hz: 405, t60: 0.075, gain: 0.58 },
 };
 
 /** Frequency ratios for a stiff rectangular panel. Inharmonic, which is what stops it sounding like a tone. */
@@ -52,9 +55,45 @@ const CAP_HEIGHT: Record<KeyboardConfig['keycaps']['profile'], number> = {
   cherry: 1,
   oem: 1.14,
   sa: 1.48,
+  mt3: 1.36,
+  kat: 1.3,
+  dsa: 0.84,
   xda: 0.96,
   'low-profile': 0.62,
+  mbk: 0.52,
 };
+
+/** Ring of a 1u cap, how long it lasts, how loud it is, and how much weight it puts into the landing. */
+const CAP_MATERIAL: Record<KeyboardConfig['keycaps']['material'], PlateAcoustics & { mass: number; contact: number }> = {
+  pbt: { hz: 2120, t60: 0.019, gain: 0.44, mass: 1, contact: 1.1 },
+  abs: { hz: 2700, t60: 0.03, gain: 0.48, mass: 0.88, contact: 0.96 },
+  pc: { hz: 3250, t60: 0.036, gain: 0.5, mass: 0.94, contact: 0.84 },
+  ceramic: { hz: 4300, t60: 0.085, gain: 0.5, mass: 1.5, contact: 0.66 },
+};
+
+/** Where a build's parts colour the recorded keystroke, so the recording follows the parts as well. */
+export interface ToneBand {
+  hz: number;
+  q: number;
+  db: number;
+}
+
+export function getToneBands(config: KeyboardConfig): ToneBand[] {
+  const voice = getSwitchVoice(getSwitchById(config.switch.id));
+  const plate = PLATE[config.plate];
+  const cap = CAP_MATERIAL[config.keycaps.material];
+  const height = CAP_HEIGHT[config.keycaps.profile];
+  // Soft plates and tall caps swallow the switch's own brightness.
+  const crisp = (config.plate === 'pom' ? 0.45 : config.plate === 'polycarbonate' ? 0.8 : 1) / Math.max(1, height);
+  return [
+    { hz: voice.cushionHz || voice.bottomHz, q: 1.5, db: voice.cushionHz ? 7 : 7 * crisp },
+    { hz: voice.topHz * 1.9, q: 1.2, db: voice.cushionHz ? -6 : 5 * crisp },
+    { hz: plate.hz * (plate.hz < 600 ? 1 : 1.3), q: 1.3, db: config.mods.plateFoam ? 3 : 5 },
+    { hz: (cap.hz * 1.4) / Math.pow(height, 0.8), q: 1.3, db: { pbt: -2.5, abs: 3, pc: 4.5, ceramic: 6 }[config.keycaps.material] },
+    // The hollow under the cap: taller caps hold more air and speak lower.
+    { hz: 620 / height, q: 1.2, db: 5 * (height - 0.72) },
+  ];
+}
 
 export function getBoardModes(config: KeyboardConfig, size: KeySize, kind: StrikeKind): Mode[] {
   const { mods, keycaps } = config;
@@ -62,14 +101,37 @@ export function getBoardModes(config: KeyboardConfig, size: KeySize, kind: Strik
   const foam = mods.caseFoam;
   const isUp = kind === 'up';
 
-  // Keycap: a small shell. Taller and wider shells ring lower; ABS is livelier than PBT.
-  const abs = keycaps.material === 'abs';
+  const height = CAP_HEIGHT[keycaps.profile];
+
+  // Keycap: a small shell over a pocket of air. Taller and wider shells ring lower; harder ones ring longer.
+  const cap = CAP_MATERIAL[keycaps.material];
   const sizeDrop = size === 'space' ? 0.42 : size === 'large' ? 0.72 : 1;
-  const capHz = ((abs ? 2650 : 2180) * sizeDrop) / Math.pow(CAP_HEIGHT[keycaps.profile], 0.75);
-  const capT60 = (abs ? 0.03 : 0.02) * (size === 'space' ? 1.7 : 1);
+  const capHz = (cap.hz * sizeDrop) / Math.pow(height, 0.9);
+  const capT60 = cap.t60 * (size === 'space' ? 1.7 : 1);
+  // PBT caps on a soft plate mostly absorb the hit; hard caps ring whatever is under them.
+  const softCap = config.plate === 'pom' && keycaps.material === 'pbt' ? 0.5 : 1;
+  const capMs = 0.2 * cap.contact * Math.sqrt(height);
   [1, 1.62, 2.38].forEach((r, i) =>
-    modes.push({ hz: capHz * r * (isUp ? 1.12 : 1), t60: capT60 / Math.sqrt(r), gain: (isUp ? 0.5 : 0.34) / (i + 1) / Math.pow(CAP_HEIGHT[keycaps.profile], 1.4) })
+    modes.push({ directMs: capMs, hz: capHz * r * (isUp ? 1.12 : 1), t60: capT60 / Math.sqrt(r), gain: (cap.gain * softCap * (isUp ? 1.35 : 1)) / (i + 1) / Math.pow(height, 1.1) })
   );
+  modes.push({ hz: (600 * Math.sqrt(sizeDrop)) / Math.pow(height, 1.1), t60: 0.02 + height * 0.012, gain: (isUp ? 0.14 : 0.3) * height * height * Math.sqrt(cap.mass) });
+
+  // Switch: the stem landing in its housing on the way down, and stopping against the top on the way back.
+  const voice = getSwitchVoice(getSwitchById(config.switch.id));
+  const wet = config.switch.lubed ? 0.8 : 1;
+  const wobble = config.switch.filmed ? 0.94 : 1;
+  const housingHz = (isUp ? voice.topHz * 1.06 : voice.bottomHz) * wobble;
+  const softPlate = config.plate === 'pom' ? 0.5 : config.plate === 'polycarbonate' ? 0.85 : 1;
+  const housingGain = ((voice.gain * wet * softPlate) / Math.max(1, height)) * (isUp ? 0.62 * voice.returnGain : 1);
+  [1, 1.58, 2.44].forEach((r, i) => modes.push({ directMs: voice.directMs * (config.switch.lubed ? 1.2 : 1), hz: housingHz * r, t60: voice.t60 / Math.pow(r, 0.6), gain: housingGain / Math.pow(i + 1, 1.1) }));
+  if (voice.poleGain && !isUp) modes.push({ hz: voice.poleHz, t60: 0.021, gain: voice.poleGain * wet * softPlate });
+  if (voice.cushionHz) {
+    const thud = voice.cushionGain * (isUp ? 0.5 * voice.returnGain : 1);
+    modes.push({ hz: voice.cushionHz * (isUp ? 1.35 : 1), t60: 0.03, gain: thud }, { hz: voice.cushionHz * 2.3, t60: 0.016, gain: thud * 0.4 });
+  }
+
+  // A cushioned stem keeps most of its energy to itself, so the board under it barely speaks.
+  const reach = 1 - getSwitchById(config.switch.id).dsp.dampening * 0.72;
 
   // Plate: takes the bottom-out directly. Foam against it shortens the ring.
   const plate = PLATE[config.plate];
@@ -80,7 +142,7 @@ export function getBoardModes(config: KeyboardConfig, size: KeySize, kind: Strik
     modes.push({
       hz: plate.hz * r * (size === 'space' ? 0.86 : 1),
       t60: (plate.t60 * plateDamp) / Math.pow(r, 0.9),
-      gain: (plate.gain * (isUp ? 0.55 : 1)) / Math.pow(i + 1, rolloff),
+      gain: (plate.gain * reach * (isUp ? 0.55 : 1)) / Math.pow(i + 1, rolloff),
     })
   );
 
@@ -88,7 +150,7 @@ export function getBoardModes(config: KeyboardConfig, size: KeySize, kind: Strik
   //     A soft plate or a tall, heavy cap lands too gently to excite it, so the pop gives way to thock.
   if (mods.peSwitchPad && !isUp) {
     const pop = { aluminum: 1, brass: 1, 'carbon-fiber': 1, fr4: 0.9, polycarbonate: 0.55, pom: 0.34 }[config.plate];
-    const g = pop / CAP_HEIGHT[keycaps.profile];
+    const g = (pop * (voice.cushionHz ? 0.3 : 1)) / height;
     modes.push({ hz: size === 'space' ? 980 : 1340, t60: 0.024, gain: 0.44 * g });
     modes.push({ hz: size === 'space' ? 1510 : 2060, t60: 0.016, gain: 0.24 * g });
   }
@@ -104,7 +166,7 @@ export function getBoardModes(config: KeyboardConfig, size: KeySize, kind: Strik
     modes.push({
       hz: body.hz * r * slim * tape,
       t60: (body.t60 * (0.35 + foamDamp * 0.65)) / Math.pow(r, 0.7),
-      gain: (body.gain * mount * (0.74 + foamDamp * 0.26) * (isUp ? 0.3 : 1) * (size === 'space' ? 1.45 : 1)) / (i * 0.7 + 1),
+      gain: (body.gain * reach * (isUp ? 1 : voice.bodyGain) * mount * (0.74 + foamDamp * 0.26) * (isUp ? 0.3 : 1) * (size === 'space' ? 1.45 : 1)) / (i * 0.7 + 1),
     })
   );
 
@@ -139,16 +201,13 @@ export function seededRandom(seed: number): () => number {
  * highs at the source rather than through a filter.
  */
 export function contactMs(config: KeyboardConfig, kind: StrikeKind): number {
-  const sw = getSwitchById(config.switch.id);
-  let ms = kind === 'up' ? 0.26 : 0.34;
-  ms *= 1 + sw.dsp.dampening * 3.2;
+  const voice = getSwitchVoice(getSwitchById(config.switch.id));
+  let ms = (kind === 'up' ? 0.24 : 0.31) * voice.contact;
   if (config.switch.lubed) ms *= 1.28;
-  if (config.plate === 'pom') ms *= 1.5;
-  if (config.plate === 'polycarbonate') ms *= 1.32;
+  ms *= { pom: 1.55, polycarbonate: 1.34, fr4: 1.08, aluminum: 1, 'carbon-fiber': 0.92, brass: 0.8 }[config.plate];
   if (config.mods.plateFoam) ms *= 1.1;
   ms *= Math.sqrt(CAP_HEIGHT[config.keycaps.profile]);
-  if (config.plate === 'brass') ms *= 0.86;
-  if (config.keycaps.material === 'pbt') ms *= 1.08;
+  ms *= CAP_MATERIAL[config.keycaps.material].contact;
   return ms;
 }
 
@@ -166,16 +225,21 @@ export function renderStrike(
   const out = new Float32Array(len);
 
   // Force pulse: a half-sine contact with a little surface roughness in it.
-  const pulseLen = Math.max(4, Math.round((contactMs(config, kind) / 1000) * sampleRate * 2));
   const rough = config.switch.lubed ? 0.16 : 0.34;
-  const pulse = new Float32Array(pulseLen);
-  for (let i = 0; i < pulseLen; i++) {
-    const w = Math.sin((Math.PI * (i + 0.5)) / pulseLen);
-    pulse[i] = (w * w * (1 - rough + rough * (rand() * 2 - 1) * 1.6)) / pulseLen;
-  }
+  const makePulse = (ms: number) => {
+    const pulseLen = Math.max(4, Math.round((ms / 1000) * sampleRate * 2));
+    const shape = new Float32Array(pulseLen);
+    for (let i = 0; i < pulseLen; i++) {
+      const w = Math.sin((Math.PI * (i + 0.5)) / pulseLen);
+      shape[i] = (w * w * (1 - rough + rough * (rand() * 2 - 1) * 1.6)) / pulseLen;
+    }
+    return shape;
+  };
+  const boardPulse = makePulse(contactMs(config, kind));
 
   for (const mode of modes) {
     if (mode.hz > sampleRate * 0.45) continue;
+    const pulse = mode.directMs ? makePulse(mode.directMs) : boardPulse;
     // Each strike lands slightly off-centre, which shifts the balance between modes.
     const gain = mode.gain * (0.78 + rand() * 0.44);
     const w = (2 * Math.PI * mode.hz * (0.988 + rand() * 0.024)) / sampleRate;
@@ -186,7 +250,7 @@ export function renderStrike(
     let y1 = 0;
     let y2 = 0;
     for (let i = 0; i < len; i++) {
-      const y = (i < pulseLen ? pulse[i] * drive : 0) + a1 * y1 + a2 * y2;
+      const y = (i < pulse.length ? pulse[i] * drive : 0) + a1 * y1 + a2 * y2;
       y2 = y1;
       y1 = y;
       out[i] += y;
@@ -198,16 +262,38 @@ export function renderStrike(
   return out;
 }
 
+/** The stem sliding down its rails. Lube takes most of it away. */
+export function renderScratch(config: KeyboardConfig, sampleRate: number, seed: number): Float32Array<ArrayBuffer> {
+  const voice = getSwitchVoice(getSwitchById(config.switch.id));
+  const rand = seededRandom(seed * 313 + 17);
+  const len = Math.ceil(sampleRate * 0.022);
+  const out = new Float32Array(len);
+  const amount = voice.scratch * (config.switch.lubed ? 0.22 : 1);
+  const w = (2 * Math.PI * voice.scratchHz) / sampleRate;
+  const r = Math.exp((-Math.PI * 1500) / sampleRate);
+  let y1 = 0;
+  let y2 = 0;
+  for (let i = 0; i < len; i++) {
+    const y = (rand() * 2 - 1) * (1 - r) + 2 * r * Math.cos(w) * y1 - r * r * y2;
+    y2 = y1;
+    y1 = y;
+    out[i] = y * amount * Math.sin((Math.PI * (i + 0.5)) / len) * (0.7 + 0.3 * Math.sin(i * 0.011 * (1 + seed * 0.2)));
+  }
+  return out;
+}
+
 /** A click bar or click jacket: a thin steel or plastic leaf snapping against the housing. */
-export function renderClick(sampleRate: number, seed: number, heavy: boolean): Float32Array<ArrayBuffer> {
+export function renderClick(sampleRate: number, seed: number, heavy: boolean, voice: Pick<SwitchVoice, 'clickHz' | 'clickT60'>): Float32Array<ArrayBuffer> {
   const rand = seededRandom(seed * 131 + (heavy ? 5 : 3));
   const len = Math.ceil(sampleRate * 0.03);
   const out = new Float32Array(len);
   const partials = heavy
-    ? [[3350, 0.014, 1], [5230, 0.01, 0.8], [7900, 0.006, 0.55], [10400, 0.004, 0.3]]
-    : [[4150, 0.009, 1], [6480, 0.007, 0.7], [9100, 0.004, 0.45]];
-  for (const [hz, t60, gain] of partials) {
-    const w = (2 * Math.PI * hz * (0.985 + rand() * 0.03)) / sampleRate;
+    ? [[1, 1, 1], [1.56, 0.72, 0.8], [2.36, 0.43, 0.55], [3.1, 0.29, 0.3]]
+    : [[1, 0.8, 1], [1.56, 0.62, 0.7], [2.19, 0.36, 0.45]];
+  for (const [ratio, ring, gain] of partials) {
+    const t60 = voice.clickT60 * ring;
+    const w = (2 * Math.PI * voice.clickHz * ratio * (0.985 + rand() * 0.03)) / sampleRate;
+    if (w > Math.PI * 0.95) continue;
     const phase = rand() * 0.6;
     const g = gain * (0.8 + rand() * 0.4);
     for (let i = 0; i < len; i++) {

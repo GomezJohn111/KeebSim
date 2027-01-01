@@ -217,9 +217,9 @@ export function SwitchesAndStabsLayer({
         />
       </instancedMesh>
 
-      {/* Stems */}
+      {/* Stems. The depth offset stops edge-on slivers showing as specks through thin caps. */}
       <instancedMesh ref={stemRef} key={`stem_${getStemShape(sw.id)}`} args={[stemGeom, undefined, count]} castShadow>
-        <meshStandardMaterial color={sw.stemColor} roughness={0.34} metalness={0.06} />
+        <meshStandardMaterial color={sw.stemColor} roughness={0.34} metalness={0.06} polygonOffset polygonOffsetFactor={1} />
       </instancedMesh>
 
       {/* Per-Key RGB Lenses */}

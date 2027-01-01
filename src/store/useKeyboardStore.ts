@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { getSwitchById, KEYCAP_COLORWAYS, PLATES } from '../data/catalog';
+import { getSwitchById, KEYCAP_COLORWAYS, KEYCAP_PROFILES, PLATES } from '../data/catalog';
 import { BUILD_PRESETS, DEFAULT_CONFIG } from '../data/presets';
 import {
   ArtisanId,
@@ -189,6 +189,12 @@ function mutateConfig(
   };
 }
 
+/** Keep the chosen keycap shape when it suits the board's height, otherwise fall back to that height's usual one. */
+function fitKeycapProfile(profile: KeycapProfile, formFactor: FormFactor): KeycapProfile {
+  const fits = KEYCAP_PROFILES.some((p) => p.id === profile && p.formFactor === formFactor);
+  return fits ? profile : formFactor === 'low-profile' ? 'low-profile' : 'cherry';
+}
+
 export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   config: getInitialConfig(),
   past: [],
@@ -305,12 +311,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
             : curSw.formFactor === 'standard'
               ? prev.switch.id
               : 'alpaca';
-        const nextProfile =
-          formFactor === 'low-profile'
-            ? 'low-profile'
-            : prev.keycaps.profile === 'low-profile'
-              ? 'cherry'
-              : prev.keycaps.profile;
+        const nextProfile = fitKeycapProfile(prev.keycaps.profile, formFactor);
         return {
           ...prev,
           formFactor,
@@ -348,12 +349,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
       mutateConfig(s, (prev) => {
         const sw = getSwitchById(id);
         const nextFormFactor = sw.formFactor;
-        const nextProfile =
-          nextFormFactor === 'low-profile'
-            ? 'low-profile'
-            : prev.keycaps.profile === 'low-profile'
-              ? 'cherry'
-              : prev.keycaps.profile;
+        const nextProfile = fitKeycapProfile(prev.keycaps.profile, nextFormFactor);
         return {
           ...prev,
           formFactor: nextFormFactor,

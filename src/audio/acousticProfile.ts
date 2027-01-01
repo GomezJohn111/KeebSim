@@ -278,6 +278,24 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       cavityWet += 0.07;
       insights.push('Tall SA spherical keycaps deepen resonance noticeably');
       break;
+    case 'mt3':
+      pitchMult *= 0.91;
+      lowDb += 2.6;
+      highDb -= 0.8;
+      cavityWet += 0.05;
+      insights.push('Tall, deep-dished MT3 keycaps give a fuller, lower landing');
+      break;
+    case 'kat':
+      pitchMult *= 0.93;
+      lowDb += 2.0;
+      highDb -= 1.4;
+      cavityWet += 0.04;
+      break;
+    case 'dsa':
+      pitchMult *= 1.05;
+      highDb += 0.8;
+      lowDb -= 1.2;
+      break;
     case 'xda':
       pitchMult *= 1.03;
       midDb += 1.0;
@@ -287,6 +305,11 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       pitchMult *= 1.04;
       highDb += 0.9;
       lowDb -= 1.0;
+      break;
+    case 'mbk':
+      pitchMult *= 1.07;
+      highDb += 1.3;
+      lowDb -= 1.6;
       break;
   }
 
@@ -300,14 +323,28 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
   }
 
   // Keycap material
-  if (config.keycaps.material === 'pbt') {
-    pitchMult *= 0.95;
-    lowDb += 1.4;
-    highDb -= 1.2;
-  } else {
-    pitchMult *= 1.04;
-    highDb += 1.8;
-    midDb += 0.6;
+  switch (config.keycaps.material) {
+    case 'pbt':
+      pitchMult *= 0.95;
+      lowDb += 1.4;
+      highDb -= 1.2;
+      break;
+    case 'abs':
+      pitchMult *= 1.04;
+      highDb += 1.8;
+      midDb += 0.6;
+      break;
+    case 'pc':
+      pitchMult *= 1.06;
+      highDb += 2.4;
+      lowDb -= 0.6;
+      break;
+    case 'ceramic':
+      pitchMult *= 1.02;
+      highDb += 3.6;
+      lowDb += 1.0;
+      insights.push('Ceramic keycaps add a glassy ring on top of a heavier landing');
+      break;
   }
 
   // Deskmat surface

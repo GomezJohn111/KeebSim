@@ -3,8 +3,9 @@ import { ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { soundEngine } from '../../audio/soundEngine';
 import { useKeyboardStore } from '../../store/useKeyboardStore';
-import { ArtisanId, KeyboardConfig, KeyDef, LayoutGeometry } from '../../types/keyboard';
+import { KeyboardConfig, KeyDef, LayoutGeometry } from '../../types/keyboard';
 import { keyStateBus } from '../../utils/keyStateBus';
+import { ArtisanCap } from '../artisans';
 import { getKeycapBodyGeometry, getKnobGeometry, UNIT } from '../geometries';
 import { getGrainTexture, getKeycapLegendTexture } from '../textures';
 
@@ -39,85 +40,12 @@ function contrastLegend(hex: string, preferred: string): string {
   return preferred;
 }
 
-function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
-  const base = useMemo(() => getKeycapBodyGeometry(id === 'obsidian-peak' ? 'xda' : 'oem', 1, 1, 1), [id]);
-  if (id === 'resin-koi') {
-    return (
-      <group position={[0, 0, 0]}>
-        <mesh castShadow receiveShadow geometry={base}>
-          <meshPhysicalMaterial
-            color="#D4F0F8"
-            transparent
-            opacity={0.58}
-            roughness={0.08}
-            metalness={0.05}
-            clearcoat={1}
-          />
-        </mesh>
-        <mesh position={[-0.08, 0.26, 0.04]} rotation={[0.2, 0.6, 0]}>
-          <capsuleGeometry args={[0.09, 0.28, 6, 12]} />
-          <meshStandardMaterial color="#EE6C4D" roughness={0.35} />
-        </mesh>
-        <mesh position={[0.14, 0.32, -0.1]} rotation={[-0.1, -0.4, 0.3]}>
-          <sphereGeometry args={[0.08, 12, 12]} />
-          <meshStandardMaterial color="#F8FAFC" roughness={0.3} />
-        </mesh>
-      </group>
-    );
-  }
-  if (id === 'brass-paw') {
-    return (
-      <group position={[0, 0, 0]}>
-        <mesh castShadow receiveShadow geometry={base}>
-          <meshStandardMaterial color="#C8A252" metalness={0.92} roughness={0.22} />
-        </mesh>
-        <mesh position={[0, 0.5, 0.1]}>
-          <sphereGeometry args={[0.14, 14, 10]} />
-          <meshStandardMaterial color="#E6B2B8" roughness={0.35} />
-        </mesh>
-        {[
-          [-0.18, -0.09],
-          [-0.06, -0.16],
-          [0.08, -0.16],
-          [0.18, -0.08],
-        ].map(([px, pz], i) => (
-          <mesh key={i} position={[px, 0.5, pz]}>
-            <sphereGeometry args={[0.065, 10, 8]} />
-            <meshStandardMaterial color="#E6B2B8" roughness={0.35} />
-          </mesh>
-        ))}
-      </group>
-    );
-  }
-  if (id === 'titanium-geo') {
-    return (
-      <group position={[0, 0, 0]}>
-        <mesh castShadow receiveShadow geometry={base}>
-          <meshStandardMaterial color="#586372" metalness={0.9} roughness={0.26} />
-        </mesh>
-        <mesh castShadow position={[0, 0.52, 0]} rotation={[0.2, 0.78, 0.1]}>
-          <octahedronGeometry args={[0.26, 0]} />
-          <meshStandardMaterial color="#9BB1C4" metalness={0.95} roughness={0.14} flatShading />
-        </mesh>
-      </group>
-    );
-  }
-  return (
-    <group position={[0, 0, 0]}>
-      <mesh castShadow receiveShadow geometry={base}>
-        <meshStandardMaterial color="#21242A" roughness={0.72} metalness={0.1} />
-      </mesh>
-      <mesh castShadow position={[0, 0.58, 0]}>
-        <coneGeometry args={[0.3, 0.48, 5]} />
-        <meshStandardMaterial color="#343942" roughness={0.62} metalness={0.15} flatShading />
-      </mesh>
-      <mesh position={[0, 0.73, 0]}>
-        <coneGeometry args={[0.14, 0.19, 4]} />
-        <meshStandardMaterial color="#ECEEF2" roughness={0.5} flatShading />
-      </mesh>
-    </group>
-  );
-}
+const CAP_FINISH: Record<KeyboardConfig['keycaps']['material'], THREE.MeshPhysicalMaterialParameters> = {
+  pbt: { roughness: 0.66, clearcoat: 0, specularIntensity: 0.55 },
+  abs: { roughness: 0.36, clearcoat: 0.35, clearcoatRoughness: 0.3, specularIntensity: 0.9 },
+  pc: { roughness: 0.16, clearcoat: 0.7, clearcoatRoughness: 0.12, transparent: true, opacity: 0.56, specularIntensity: 1 },
+  ceramic: { roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, specularIntensity: 1 },
+};
 
 interface SingleKeycapProps {
   keyDef: KeyDef;
@@ -247,26 +175,25 @@ function SingleKeycap({
       >
         {isArtisan ? (
           <group scale={[1, isLowProfile ? 0.65 : 1, 1]}>
-            <ArtisanEscSculpt id={config.keycaps.artisan} />
+            <ArtisanCap id={config.keycaps.artisan} />
           </group>
         ) : (
           <>
-            <mesh geometry={bodyGeom} castShadow receiveShadow>
+            {/* Clear caps draw after the plate, which can be see-through too */}
+            <mesh geometry={bodyGeom} castShadow receiveShadow renderOrder={config.keycaps.material === 'pc' ? 2 : 0}>
               <meshPhysicalMaterial
+                key={config.keycaps.material}
                 map={legendTex}
                 bumpMap={grain}
                 bumpScale={isPbt ? 0.35 : 0}
-                roughness={isPbt ? 0.66 : 0.36}
-                clearcoat={isPbt ? 0 : 0.35}
-                clearcoatRoughness={0.3}
-                specularIntensity={isPbt ? 0.55 : 0.9}
+                {...CAP_FINISH[config.keycaps.material]}
               />
             </mesh>
             {/* Raised homing bars on F, J and numpad 5 */}
             {hasHomingBar && (
               <mesh position={[0, surface(0, 0.17) + 0.002, 0.17]} rotation={[0, 0, Math.PI / 2]}>
                 <capsuleGeometry args={[0.014, 0.17, 4, 10]} />
-                <meshStandardMaterial color={baseColor} roughness={isPbt ? 0.6 : 0.36} />
+                <meshPhysicalMaterial color={baseColor} {...CAP_FINISH[config.keycaps.material]} />
               </mesh>
             )}
           </>

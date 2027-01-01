@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PLATES } from '../../data/catalog';
 import { KeyboardConfig, LayoutGeometry } from '../../types/keyboard';
-import { getAliceSlabGeometry, getRoundedSlabGeometry } from '../geometries';
+import { getAliceSlabGeometry, getSectionSlab } from '../geometries';
 import { getCarbonFiberTexture } from '../textures';
 
 interface PlateLayerProps {
@@ -28,9 +28,10 @@ export function PlateLayer({ config, layout, offset }: PlateLayerProps) {
     if (layout.isAlice) return [];
     return layout.sections.map((sec) => ({
       sec,
-      geom: getRoundedSlabGeometry(sec.width + 0.04, sec.depth + 0.04, h, 0.14),
+      geom: getSectionSlab(sec, 0.02, h),
+      trim: config.plate === 'fr4' ? getSectionSlab(sec, 0.04, h * 0.5) : null,
     }));
-  }, [layout.isAlice, layout.sections, h]);
+  }, [layout.isAlice, layout.sections, h, config.plate]);
 
   const carbonTex = useMemo(
     () => (config.plate === 'carbon-fiber' ? getCarbonFiberTexture() : null),
@@ -62,14 +63,13 @@ export function PlateLayer({ config, layout, offset }: PlateLayerProps) {
           {mat}
         </mesh>
       ) : (
-        sectionGeoms.map(({ sec, geom }) => (
+        sectionGeoms.map(({ sec, geom, trim }) => (
           <group key={sec.id} position={[sec.offsetX, 0, sec.offsetZ]} rotation={[0, sec.yaw, 0]}>
             <mesh geometry={geom} castShadow receiveShadow>
               {mat}
             </mesh>
-            {config.plate === 'fr4' && (
-              <mesh position={[0, -0.005, 0]}>
-                <boxGeometry args={[sec.width + 0.08, h * 0.5, sec.depth + 0.08]} />
+            {trim && (
+              <mesh geometry={trim} position={[0, -h * 0.25, 0]}>
                 <meshStandardMaterial color="#C8A252" metalness={0.85} roughness={0.28} />
               </mesh>
             )}

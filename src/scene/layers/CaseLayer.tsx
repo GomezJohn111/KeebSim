@@ -6,10 +6,11 @@ import { KeyboardConfig, LayoutGeometry, LayoutSection } from '../../types/keybo
 import {
   getAliceCaseFrameGeometry,
   getAliceSlabGeometry,
-  getCaseFrameGeometry,
-  getRoundedSlabGeometry,
+  getSectionFrame,
+  getSectionSlab,
+  offsetOutline,
 } from '../geometries';
-import { getBrushedMetalRoughnessMap, getWoodTexture } from '../textures';
+import { getBrushedMetalRoughnessMap, getScreenTexture, getWoodTexture } from '../textures';
 
 interface CaseLayerProps {
   config: KeyboardConfig;
@@ -19,32 +20,33 @@ interface CaseLayerProps {
   xray: boolean;
 }
 
-function TrrsCable({ left, right, y }: { left: LayoutSection; right: LayoutSection; y: number }) {
+/** The cable between the halves. It lies on the desk and droops toward the typist, where the gap is widest. */
+function BridgeCable({ left, right, y }: { left: LayoutSection; right: LayoutSection; y: number }) {
   const cableData = useMemo(() => {
-    const getRearInner = (sec: LayoutSection, side: 'left' | 'right') => {
-      const lx = side === 'left' ? sec.width / 2 + 0.14 : -sec.width / 2 - 0.14;
-      const lz = -sec.depth / 2 + 0.55;
+    const toWorld = (sec: LayoutSection, lx: number, lz: number) => {
       const cos = Math.cos(sec.yaw);
       const sin = Math.sin(sec.yaw);
-      return new THREE.Vector3(
-        sec.offsetX + lx * cos + lz * sin,
-        y,
-        sec.offsetZ - lx * sin + lz * cos
-      );
+      return new THREE.Vector3(sec.offsetX + lx * cos + lz * sin, y, sec.offsetZ - lx * sin + lz * cos);
     };
-    const p0 = getRearInner(left, 'left');
-    const p3 = getRearInner(right, 'right');
+    const end = (sec: LayoutSection, side: 1 | -1, out: number) => toWorld(sec, side * (sec.width / 2 + out), (sec.jackY ?? 0.55) - sec.depth / 2);
+    const p0 = end(left, 1, 0.3);
+    const p3 = end(right, -1, 0.3);
     const midX = (p0.x + p3.x) / 2;
-    const minZ = Math.min(p0.z, p3.z);
+    const reach = Math.abs(p3.x - p0.x);
+    const low = y - 0.1;
     const curve = new THREE.CatmullRomCurve3([
+      end(left, 1, 0.1),
       p0,
-      new THREE.Vector3(p0.x + 0.65, y - 0.04, minZ - 0.55),
-      new THREE.Vector3(midX, y - 0.07, minZ - 0.92),
-      new THREE.Vector3(p3.x - 0.65, y - 0.04, minZ - 0.55),
+      new THREE.Vector3(midX - reach * 0.3, low, p0.z + 0.55),
+      new THREE.Vector3(midX - reach * 0.24, low, p0.z + 1.9),
+      new THREE.Vector3(midX, low, p0.z + 2.5),
+      new THREE.Vector3(midX + reach * 0.24, low, p3.z + 1.9),
+      new THREE.Vector3(midX + reach * 0.3, low, p3.z + 0.55),
       p3,
+      end(right, -1, 0.1),
     ]);
-    const tube = new THREE.TubeGeometry(curve, 32, 0.055, 8, false);
-    return { tube, p0, p3 };
+    const tube = new THREE.TubeGeometry(curve, 72, 0.06, 10, false);
+    return { tube, plugs: [{ at: end(left, 1, 0.42), yaw: left.yaw }, { at: end(right, -1, 0.42), yaw: right.yaw }] };
   }, [left, right, y]);
 
   return (
@@ -52,13 +54,51 @@ function TrrsCable({ left, right, y }: { left: LayoutSection; right: LayoutSecti
       <mesh geometry={cableData.tube} castShadow receiveShadow>
         <meshStandardMaterial color="#2C3038" roughness={0.78} metalness={0.08} />
       </mesh>
-      {[cableData.p0, cableData.p3].map((pt, i) => (
-        <mesh key={i} position={[pt.x, pt.y, pt.z]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.095, 0.095, 0.24, 12]} />
+      {cableData.plugs.map(({ at, yaw }, i) => (
+        <mesh key={i} position={at} rotation={[0, yaw, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.1, 0.1, 0.34, 16]} />
           <meshStandardMaterial color="#A3AAB5" metalness={0.88} roughness={0.24} />
         </mesh>
       ))}
     </group>
+  );
+}
+
+/** The controller board with a small screen on top, beside the inner column. */
+function StatusScreen({ at, side, y }: { at: { x: number; y: number }; side: 'left' | 'right'; y: number }) {
+  const tex = useMemo(() => getScreenTexture(side), [side]);
+  const pins = useMemo(() => Array.from({ length: 11 }, (_, i) => -0.82 + i * 0.164), []);
+  return (
+    <group position={[at.x, y, at.y]}>
+      <mesh position={[0, -0.1, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.92, 0.05, 1.94]} />
+        <meshStandardMaterial color="#1B1E24" roughness={0.6} />
+      </mesh>
+      {[-0.41, 0.41].map((x) =>
+        pins.map((z) => (
+          <mesh key={`${x}${z}`} position={[x, -0.065, z]}>
+            <boxGeometry args={[0.05, 0.03, 0.05]} />
+            <meshStandardMaterial color="#C9A55C" metalness={0.9} roughness={0.3} />
+          </mesh>
+        ))
+      )}
+      <mesh position={[0, 0, 0]} castShadow>
+        <boxGeometry args={[0.66, 0.1, 1.72]} />
+        <meshStandardMaterial color="#0C0E12" roughness={0.18} metalness={0.1} />
+      </mesh>
+      <mesh position={[0, 0.052, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.56, 1.4]} />
+        <meshStandardMaterial color="#000000" emissive="#FFFFFF" emissiveMap={tex} roughness={0.12} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Four well-spread corners of an outline, pulled in far enough to sit under the case. */
+function getFootPositions(outline: Array<[number, number]>): Array<[number, number]> {
+  const inset = offsetOutline(outline, -0.55);
+  return ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sy]) =>
+    inset.reduce((best, p) => (p[0] * sx + p[1] * sy > best[0] * sx + best[1] * sy ? p : best))
   );
 }
 
@@ -167,7 +207,10 @@ export function CaseLayer({
       const outerD = sec.depth + bezelPad * 2;
       const innerW = sec.width + innerPad * 2;
       const innerD = sec.depth + innerPad * 2;
+      const footing = sec.outline ? getFootPositions(sec.outline) : null;
       return {
+        footing,
+        cavity: sec.outline ? getSectionSlab(sec, 0.04, 0.015) : null,
         sec,
         outerW,
         outerD,
@@ -175,12 +218,12 @@ export function CaseLayer({
         innerD,
         base:
           config.case.material === 'acrylic'
-            ? getRoundedSlabGeometry(outerW, outerD, dims.baseH, 0.34)
-            : getRoundedSlabGeometry(innerW + 0.12, innerD + 0.12, dims.baseH, 0.2),
-        wall: getCaseFrameGeometry(outerW, outerD, innerW, innerD, lowerH, 0.34),
-        acrylic: getCaseFrameGeometry(outerW, outerD, innerW, innerD, dims.acrylicH, 0.34),
-        top: getCaseFrameGeometry(outerW, outerD, innerW - 0.02, innerD - 0.02, dims.topH, 0.34),
-        underglow: getRoundedSlabGeometry(outerW + 0.08, outerD + 0.08, dims.underglowH, 0.36),
+            ? getSectionSlab(sec, bezelPad, dims.baseH, 0.34)
+            : getSectionSlab(sec, innerPad + 0.06, dims.baseH, 0.2),
+        wall: getSectionFrame(sec, bezelPad, innerPad, lowerH),
+        acrylic: getSectionFrame(sec, bezelPad, innerPad, dims.acrylicH),
+        top: getSectionFrame(sec, bezelPad, innerPad - 0.01, dims.topH),
+        underglow: getSectionSlab(sec, bezelPad + 0.04, dims.underglowH, 0.36),
       };
     });
   }, [layout.isAlice, layout.sections, config.case.material, bezelPad, innerPad, lowerH, dims.baseH, dims.acrylicH, dims.topH, dims.underglowH]);
@@ -290,17 +333,17 @@ export function CaseLayer({
           )}
 
           {/* Machined brass center accent weight */}
-          <mesh position={[0, dims.weightY, -0.35]} castShadow receiveShadow>
+          <mesh position={[0, dims.weightY, 0.5]} castShadow receiveShadow>
             <boxGeometry args={[5.8, 0.055, 2.2]} />
             <meshStandardMaterial color="#C8A559" metalness={0.92} roughness={0.22} />
           </mesh>
 
           {/* 4 corner rubber feet */}
           {[
-            [-7.4, -1.2],
-            [7.4, -1.2],
-            [-6.8, 2.2],
-            [6.8, 2.2],
+            [-6.9, -2.4],
+            [6.9, -2.4],
+            [-7.4, 1.3],
+            [7.4, 1.3],
           ].map(([fx, fz], i) => (
             <mesh key={i} position={[fx, dims.feetY, fz]} receiveShadow>
               <boxGeometry args={[0.92, 0.07, 0.28]} />
@@ -309,7 +352,7 @@ export function CaseLayer({
           ))}
 
           {/* Rear center USB-C port frame */}
-          <group position={[0, dims.usbY, -3.55 - bezelPad]}>
+          <group position={[-0.5, dims.usbY, -1.86 - bezelPad]}>
             <mesh>
               <boxGeometry args={[0.68, isLowProfile ? 0.16 : 0.26, 0.1]} />
               <meshStandardMaterial color="#1E2025" metalness={0.6} roughness={0.4} />
@@ -354,11 +397,12 @@ export function CaseLayer({
     <group>
       {/* Bottom Housing(s) */}
       <group ref={bottomRef} position={[0, 0, 0]}>
-        {sectionGeoms.map(({ sec, outerW, outerD, innerW, innerD, base, wall, acrylic, underglow }, secIdx) => {
+        {sectionGeoms.map(({ sec, outerW, outerD, innerW, innerD, base, wall, acrylic, underglow, footing, cavity }, secIdx) => {
           const sx = innerW / 2 - 0.16;
           const sz = innerD / 2 - 0.16;
-          const standoffPositions =
-            config.case.mount === 'gasket'
+          const standoffPositions = footing
+            ? footing
+            : config.case.mount === 'gasket'
               ? [
                   [-sx + Math.min(1.4, sx * 0.45), -sz],
                   [0, -sz],
@@ -375,7 +419,7 @@ export function CaseLayer({
                 ];
 
           const feetInsetX = Math.min(0.95, outerW * 0.22);
-          const feetPositions: Array<[number, number]> = [
+          const feetPositions: Array<[number, number]> = footing ?? [
             [-outerW / 2 + feetInsetX, -outerD / 2 + 0.65],
             [outerW / 2 - feetInsetX, -outerD / 2 + 0.65],
             [-outerW / 2 + feetInsetX, outerD / 2 - 0.65],
@@ -409,7 +453,7 @@ export function CaseLayer({
 
               {/* Machined brass rear bottom weight */}
               <mesh position={[0, dims.weightY, -0.25]} castShadow receiveShadow>
-                <boxGeometry args={[outerW * 0.44, 0.055, outerD * 0.36]} />
+                <boxGeometry args={[outerW * 0.44, 0.055, outerD * (sec.outline ? 0.28 : 0.36)]} />
                 <meshStandardMaterial color="#C8A559" metalness={0.92} roughness={0.22} />
               </mesh>
 
@@ -421,8 +465,9 @@ export function CaseLayer({
                 </mesh>
               ))}
 
-              {/* Rear recessed USB-C port frame */}
-              <group position={[-outerW * 0.22, dims.usbY, -outerD / 2 - 0.02]}>
+              {/* Rear USB-C port. Only the left half of a split board talks to the computer. */}
+              {secIdx === 0 && (
+              <group position={[sec.screen?.x ?? -outerW * 0.22, dims.usbY, -outerD / 2 + (sec.screen ? 0.08 : -0.02)]}>
                 <mesh>
                   <boxGeometry args={[0.68, isLowProfile ? 0.16 : 0.26, 0.1]} />
                   <meshStandardMaterial color="#1E2025" metalness={0.6} roughness={0.4} />
@@ -432,6 +477,7 @@ export function CaseLayer({
                   <meshStandardMaterial color="#9BA3B0" metalness={0.9} roughness={0.22} />
                 </mesh>
               </group>
+              )}
 
               {/* Mount hardware detail */}
               {standoffPositions.map(([x, z], i) => (
@@ -465,7 +511,12 @@ export function CaseLayer({
               </mesh>
 
               {/* Subtle dark recessed keywell floor */}
-              {!isTranslucentCase && (
+              {!isTranslucentCase && cavity && (
+                <mesh geometry={cavity} position={[0, dims.cavityY, 0]} receiveShadow>
+                  <meshStandardMaterial color="#16181D" roughness={0.95} metalness={0} />
+                </mesh>
+              )}
+              {!isTranslucentCase && !cavity && (
                 <mesh position={[0, dims.cavityY, 0]} receiveShadow rotation={[-Math.PI / 2, 0, 0]}>
                   <planeGeometry args={[innerW - 0.06, innerD - 0.06]} />
                   <meshStandardMaterial color="#16181D" roughness={0.95} metalness={0} />
@@ -477,24 +528,25 @@ export function CaseLayer({
 
         {/* Braided TRRS interconnect cable for 2-piece split keyboards */}
         {layout.isSplit && layout.sections.length === 2 && (
-          <TrrsCable left={layout.sections[0]} right={layout.sections[1]} y={dims.usbY} />
+          <BridgeCable left={layout.sections[0]} right={layout.sections[1]} y={dims.usbY} />
         )}
       </group>
 
       {/* Top Bezel Frame(s) */}
       <group ref={topRef} position={[0, dims.topY, 0]}>
-        {sectionGeoms.map(({ sec, outerW, outerD, top }) => (
+        {sectionGeoms.map(({ sec, outerW, outerD, top, footing }) => (
           <group key={sec.id} position={[sec.offsetX, 0, sec.offsetZ]} rotation={[0, sec.yaw, 0]}>
             <mesh geometry={top} castShadow={!xray} receiveShadow>
               {renderCaseMaterial(topOpacity, !xray)}
             </mesh>
+            {sec.screen && <StatusScreen at={sec.screen} side={sec.offsetX < 0 ? 'left' : 'right'} y={isLowProfile ? -0.04 : -0.1} />}
             {config.mods.forceBreak &&
-              [
+              (footing ?? [
                 [-outerW / 2 + 0.35, -outerD / 2 + 0.35],
                 [outerW / 2 - 0.35, -outerD / 2 + 0.35],
                 [-outerW / 2 + 0.35, outerD / 2 - 0.35],
                 [outerW / 2 - 0.35, outerD / 2 - 0.35],
-              ].map(([fx, fz], i) => (
+              ]).map(([fx, fz], i) => (
                 <mesh key={i} position={[fx, dims.breakY, fz]}>
                   <boxGeometry args={[0.24, 0.035, 0.24]} />
                   <meshStandardMaterial color="#E07A5F" roughness={0.85} />

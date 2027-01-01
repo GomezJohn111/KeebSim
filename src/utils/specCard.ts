@@ -1,6 +1,7 @@
+import { ALICE_OUTLINE, offsetOutline } from '../scene/geometries';
 import { computeAcousticProfile } from '../audio/acousticProfile';
-import { CASE_MATERIALS, getSwitchById, KEYCAP_PROFILES, PLATES, WALNUT } from '../data/catalog';
-import { getKeyWorldTransform, getLayoutGeometry } from '../data/layouts';
+import { CASE_MATERIALS, getSwitchById, KEYCAP_MATERIALS, KEYCAP_PROFILES, PLATES, WALNUT } from '../data/catalog';
+import { getKeyWorldTransform, sectionToWorld, getLayoutGeometry } from '../data/layouts';
 import { KeyboardConfig, LayoutGeometry } from '../types/keyboard';
 
 const FONT = '"Instrument Sans Variable", system-ui, sans-serif';
@@ -53,7 +54,7 @@ export function renderSpecCardDataUrl(config: KeyboardConfig): string {
     ['Switches', sw.shortName, tuned || sw.type],
     ['Case', caseMaterial?.name ?? config.case.material, `${capitalize(config.case.mount)} mount`],
     ['Plate', (plate?.name ?? config.plate).replace(/ \(.*\)|Sandblasted /, ''), plate?.stiffness ?? ''],
-    ['Keycaps', capName(config), config.keycaps.material.toUpperCase()],
+    ['Keycaps', capName(config), KEYCAP_MATERIALS.find((m) => m.id === config.keycaps.material)?.name ?? ''],
     ['Mods', mods.length ? `${mods.length} fitted` : 'None', mods.slice(0, 2).join(', ')],
   ];
   const colW = (W - M * 2) / columns.length;
@@ -95,22 +96,35 @@ function drawBoard(
   const { colors, perKeyColors } = config.keycaps;
   const caseColor = config.case.material === 'wood' ? WALNUT : config.case.color;
 
-  for (const s of layout.isSplit ? layout.sections : [{ offsetX: 0, offsetZ: 0, yaw: 0, width: layout.totalWidth, depth: layout.totalDepth }]) {
+  const cases = layout.isAlice
+    ? [{ offsetX: 0, offsetZ: 0, yaw: 0, outline: ALICE_OUTLINE }]
+    : layout.sections.map((s) => ({
+        ...s,
+        outline: s.outline ?? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]): [number, number] => [(x * s.width) / 2, (y * s.depth) / 2]),
+      }));
+  for (const s of cases) {
     ctx.save();
     ctx.translate(cx + s.offsetX * u, cy + s.offsetZ * u);
     ctx.rotate(-s.yaw);
-    const w = (s.width + pad) * u;
-    const h = (s.depth + pad) * u;
+    const fill = (grow: number, r: number, style: string) => {
+      const pts = offsetOutline(s.outline, grow).map(([x, y]) => [x * u, y * u]);
+      const last = pts[pts.length - 1];
+      ctx.beginPath();
+      ctx.moveTo((last[0] + pts[0][0]) / 2, (last[1] + pts[0][1]) / 2);
+      pts.forEach((p, i) => {
+        const next = pts[(i + 1) % pts.length];
+        ctx.arcTo(p[0], p[1], next[0], next[1], Math.min(r * u, Math.hypot(next[0] - p[0], next[1] - p[1]) / 3));
+      });
+      ctx.closePath();
+      ctx.fillStyle = style;
+      ctx.fill();
+    };
     ctx.shadowColor = 'rgba(20,22,28,0.28)';
     ctx.shadowBlur = 60;
     ctx.shadowOffsetY = 36;
-    ctx.fillStyle = caseColor;
-    roundRect(ctx, -w / 2, -h / 2, w, h, u * 0.34);
-    ctx.fill();
+    fill(pad / 2, 0.34, caseColor);
     ctx.shadowColor = 'transparent';
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
-    roundRect(ctx, -w / 2 + u * 0.38, -h / 2 + u * 0.38, w - u * 0.76, h - u * 0.76, u * 0.14);
-    ctx.fill();
+    fill(pad / 2 - 0.38, 0.14, 'rgba(0,0,0,0.42)');
     ctx.restore();
   }
 
@@ -137,7 +151,8 @@ function drawBoard(
     if (!s.knobPos) continue;
     ctx.fillStyle = caseColor;
     ctx.beginPath();
-    ctx.arc(cx + (s.offsetX + s.knobPos.x) * u, cy + (s.offsetZ + s.knobPos.y) * u, u * 0.42, 0, Math.PI * 2);
+    const knob = sectionToWorld(s, s.knobPos);
+    ctx.arc(cx + knob.x * u, cy + knob.z * u, u * 0.42, 0, Math.PI * 2);
     ctx.fill();
   }
 }

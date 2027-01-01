@@ -342,3 +342,35 @@ export function getKeycapLegendTexture(
   textureCache.set(key, tex);
   return tex;
 }
+
+/** Status screen on a split half: white pixels on black glass. */
+export function getScreenTexture(side: 'left' | 'right'): THREE.CanvasTexture {
+  const key = `screen_${side}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+  const [c, ctx] = makeCanvas(128, 320);
+  ctx.fillStyle = '#050608';
+  ctx.fillRect(0, 0, 128, 320);
+  ctx.fillStyle = '#DDE6F2';
+  ctx.textAlign = 'left';
+  const line = (text: string, y: number, size: number, weight = 500) => {
+    ctx.font = `${weight} ${size}px ${LEGEND_FONT}`;
+    ctx.fillText(text, 16, y);
+  };
+  if (side === 'left') {
+    line('Layer', 60, 24);
+    line('Base', 98, 36, 700);
+    line('Caps', 170, 24);
+    line('Off', 208, 36, 700);
+  } else {
+    // A typing-speed trace
+    [0.3, 0.5, 0.42, 0.7, 0.62, 0.86, 0.74, 0.95].forEach((v, i) => ctx.fillRect(16 + i * 12, 150 - v * 90, 8, v * 90));
+    line('84', 212, 44, 700);
+    line('wpm', 246, 24);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  textureCache.set(key, tex);
+  return tex;
+}
