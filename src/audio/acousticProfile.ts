@@ -5,6 +5,32 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+const LAYOUT_WEIGHT_MULT: Record<KeyboardConfig['layout'], number> = {
+  '60': 0.86,
+  '65': 0.92,
+  '75': 1.0,
+  tkl: 1.12,
+  '96': 1.18,
+  '100': 1.28,
+};
+
+const CASE_BASE_WEIGHT_G: Record<KeyboardConfig['case']['material'], number> = {
+  aluminum: 1620,
+  wood: 980,
+  polycarbonate: 910,
+  acrylic: 840,
+  abs: 590,
+};
+
+const PLATE_WEIGHT_G: Record<KeyboardConfig['plate'], number> = {
+  brass: 390,
+  aluminum: 120,
+  fr4: 75,
+  'carbon-fiber': 65,
+  polycarbonate: 58,
+  pom: 52,
+};
+
 export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile {
   const sw = getSwitchById(config.switch.id);
 
@@ -23,6 +49,8 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
   let cavityDecayMs = 95;
   let overallGain = 1.0 - sw.dsp.dampening * 0.42;
 
+  const insights: string[] = [];
+
   // Case material resonance
   switch (config.case.material) {
     case 'aluminum':
@@ -37,12 +65,14 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       highDb -= 1.8;
       pingGain *= 0.25;
       cavityWet += 0.05;
+      insights.push('Polycarbonate case softens harsh treble into a warmer tone');
       break;
     case 'acrylic':
       pitchMult *= 0.97;
       midDb += 1.8;
       cavityWet += 0.1;
       cavityDecayMs += 20;
+      insights.push('Stacked acrylic adds hollow, poppy mid-range warmth');
       break;
     case 'wood':
       pitchMult *= 0.92;
@@ -51,6 +81,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       highDb -= 2.2;
       pingGain *= 0.1;
       cavityDecayMs -= 20;
+      insights.push('Walnut wood absorbs metallic ring for deep organic thock');
       break;
     case 'abs':
       pitchMult *= 1.01;
@@ -75,6 +106,9 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       highDb += 1.6;
       pingGain *= 1.55;
       cavityDecayMs += 35;
+      if (config.case.material === 'aluminum' && !config.mods.forceBreak) {
+        insights.push('Unbroken aluminum tray mount creates noticeable metallic ping');
+      }
       break;
   }
 
@@ -91,6 +125,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       lowDb -= 1.2;
       pingGain += 0.09;
       pingFreq = 860;
+      insights.push('Brass plate delivers sharp, high-density clack feedback');
       break;
     case 'polycarbonate':
       pitchMult *= 0.93;
@@ -109,6 +144,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       midDb += 1.0;
       highDb -= 2.5;
       lowpassHz -= 2200;
+      insights.push('POM plate rounds off bottom-out highs for creamy resonance');
       break;
     case 'carbon-fiber':
       pitchMult *= 1.05;
@@ -122,6 +158,9 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
     case 'none':
       cavityWet += 0.16;
       cavityDecayMs += 45;
+      if (config.case.material === 'aluminum') {
+        insights.push('No case foam leaves open resonance and livelier echo');
+      }
       break;
     case 'poron':
       cavityWet -= 0.12;
@@ -162,6 +201,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
     midDb += 3.4;
     lowDb += 0.8;
     pePopGain = 0.42;
+    insights.push('PE switch pad adds a crisp 1.2 kHz marbly mid-range pop');
   }
 
   // Tempest Tape Mod (1-3 layers)
@@ -177,6 +217,9 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
   // Force Break Mod kills metal case ping
   if (config.mods.forceBreak) {
     pingGain *= 0.08;
+    if (config.case.material === 'aluminum' && config.mods.caseFoam !== 'none') {
+      insights.push(`${config.mods.caseFoam.toUpperCase()} foam + Force Break silence aluminum case ping`);
+    }
   }
 
   // Switch Mods: Lubed & Filmed
@@ -198,6 +241,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
   switch (config.stabilizers) {
     case 'stock':
       stabRattleGain = 0.62;
+      insights.push('Stock stabilizers introduce metallic wire tick on Space & Enter');
       break;
     case 'lubed':
       stabRattleGain = 0.09;
@@ -220,6 +264,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       lowDb += 3.2;
       highDb -= 1.6;
       cavityWet += 0.07;
+      insights.push('Tall SA spherical keycaps deepen resonance noticeably');
       break;
     case 'xda':
       pitchMult *= 1.03;
@@ -241,6 +286,8 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
 
   // Deskmat surface
   switch (config.deskmat.material) {
+    case 'none':
+      break;
     case 'cloth':
       lowDb += 0.6;
       highDb -= 0.4;
@@ -267,6 +314,9 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
     lowpassHz = Math.min(lowpassHz, 2800);
     cavityWet *= 0.45;
     pingGain *= 0.25;
+    insights.unshift('Silicone stem dampeners hush bottom-out for office-quiet typing');
+  } else if (sw.dsp.clickBar >= 0.5) {
+    insights.unshift(`${sw.shortName} click mechanism produces crisp high-frequency snap`);
   }
 
   lowpassHz = clamp(lowpassHz, 1900, 12000);
@@ -276,7 +326,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
 
   // User-facing signature scores (0..100)
   const thock = Math.round(
-    clamp(52 + lowDb * 5.2 - (pitchMult - 0.95) * 95 - (sw.dsp.clickBar * 28), 10, 99)
+    clamp(52 + lowDb * 5.2 - (pitchMult - 0.95) * 95 - sw.dsp.clickBar * 28, 10, 99)
   );
   const clack = Math.round(
     clamp(48 + highDb * 5.5 + (pitchMult - 0.95) * 90 + sw.dsp.clickBar * 22, 10, 99)
@@ -286,7 +336,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       36 +
         (config.switch.lubed ? 22 : 0) +
         (config.mods.peSwitchPad ? 14 : 0) +
-        (config.mods.tapeModLayers * 6) +
+        config.mods.tapeModLayers * 6 +
         (config.mods.caseFoam !== 'none' ? 12 : -8) +
         (config.case.mount === 'gasket' ? 10 : 0) -
         stabRattleGain * 28 -
@@ -310,7 +360,13 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
     clamp(
       24 +
         sw.dsp.dampening * 65 +
-        (config.mods.caseFoam === 'silicone' ? 20 : config.mods.caseFoam === 'poron' ? 14 : config.mods.caseFoam === 'eva' ? 10 : -12) +
+        (config.mods.caseFoam === 'silicone'
+          ? 20
+          : config.mods.caseFoam === 'poron'
+            ? 14
+            : config.mods.caseFoam === 'eva'
+              ? 10
+              : -12) +
         (config.mods.plateFoam ? 10 : 0) +
         (config.switch.lubed ? 8 : 0) -
         sw.dsp.clickBar * 40,
@@ -329,7 +385,16 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
   else if (clack >= 74) descriptor = 'Bright Clack';
   else if (thock > clack) descriptor = 'Warm Thock';
 
-  const estimatedPeakHz = Math.round(clamp(460 * Math.pow(pitchMult, 2.2) + highDb * 24 - lowDb * 16, 180, 1450));
+  const estimatedPeakHz = Math.round(
+    clamp(480 * Math.pow(pitchMult, 1.8) + highDb * 16 - lowDb * 9, 210, 1380)
+  );
+
+  const estimatedWeightG = Math.round(
+    CASE_BASE_WEIGHT_G[config.case.material] * LAYOUT_WEIGHT_MULT[config.layout] +
+      PLATE_WEIGHT_G[config.plate] +
+      (config.mods.caseFoam === 'silicone' ? 240 : config.mods.caseFoam === 'eva' ? 45 : config.mods.caseFoam === 'poron' ? 35 : 0) +
+      (config.layout === '75' && config.hasKnob ? 45 : 0)
+  );
 
   return {
     pitchMult,
@@ -353,5 +418,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
     scores: { thock, clack, creamy, poppy, quiet },
     descriptor,
     estimatedPeakHz,
+    estimatedWeightG,
+    insights: insights.slice(0, 3),
   };
 }

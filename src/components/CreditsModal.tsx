@@ -8,20 +8,26 @@ export function CreditsModal() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-      <div className="glass-panel bg-[var(--surface-solid)] rounded-3xl shadow-2xl w-full max-w-md p-6 space-y-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/32 backdrop-blur-sm"
+      onClick={(e) => e.target === e.currentTarget && setCreditsModalOpen(false)}
+    >
+      <div className="hig-material-strong rounded-[26px] w-full max-w-md p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-display font-bold text-lg text-[var(--text)]">Credits & Attribution</h2>
+          <h2 className="font-display font-bold text-[19px] tracking-[-0.02em] text-[var(--text)]">
+            Audio & Credits
+          </h2>
           <button
             type="button"
             onClick={() => setCreditsModalOpen(false)}
-            className="p-1.5 rounded-full hover:bg-[var(--surface-muted)] text-[var(--text-muted)] cursor-pointer"
+            className="p-1.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--surface-hover)] text-[var(--text-muted)] cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="space-y-3 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
+        <div className="hig-group p-4 space-y-3 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
           <p>
             <strong className="text-[var(--text)]">Base Switch Recordings (CC BY 4.0):</strong>{' '}
             Keyboard sounds from{' '}
@@ -29,7 +35,7 @@ export function CreditsModal() {
               href="https://mechvibes.com"
               target="_blank"
               rel="noreferrer"
-              className="underline text-[var(--text)]"
+              className="underline text-[var(--accent)]"
             >
               Mechvibes
             </a>{' '}
@@ -37,20 +43,19 @@ export function CreditsModal() {
             International (CC BY 4.0).
           </p>
           <p>
-            <strong className="text-[var(--text)]">3D Geometry & Acoustic Mods:</strong>{' '}
-            All 3D cases, plates, foam layers, Tempest tape mod strips, switches, stabilizers,
-            sculpted keycaps, artisans, and real-time Web Audio DSP modifications (lube, film,
-            PE pop, case ping, stabilizer wire rattle, cavity convolution) are generated
-            procedurally in the browser with zero external 3D asset dependencies.
+            <strong className="text-[var(--text)]">Procedural 3D & Acoustic Engine:</strong>{' '}
+            All 3D cases, acrylic stacks, foams, Tempest tape layers, tapered switch housings,
+            MX cross stems, stabilizers, sculpted keycaps, convex spacebars, artisans, and
+            real-time Web Audio DSP mods are generated procedurally in-browser.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setCreditsModalOpen(false)}
-          className="w-full py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-[12.5px] font-semibold cursor-pointer"
+          className="w-full py-2.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-[13px] font-semibold transition cursor-pointer"
         >
-          Close
+          Done
         </button>
       </div>
     </div>

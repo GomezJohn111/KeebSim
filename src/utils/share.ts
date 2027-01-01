@@ -42,6 +42,7 @@ export function decodeBuildFromHash(hash: string): KeyboardConfig | null {
       keycaps: {
         ...DEFAULT_CONFIG.keycaps,
         ...parsed.keycaps,
+        osLegends: parsed.keycaps?.osLegends ?? DEFAULT_CONFIG.keycaps.osLegends,
         colors: { ...DEFAULT_CONFIG.keycaps.colors, ...parsed.keycaps?.colors },
         perKeyColors: parsed.keycaps?.perKeyColors ?? {},
       },
@@ -74,7 +75,11 @@ export function getConfigDiffSummary(a: KeyboardConfig, b: KeyboardConfig): stri
   return diffs;
 }
 
-export function formatSpecSheetText(config: KeyboardConfig, descriptor: string): string {
+export function formatSpecSheetText(
+  config: KeyboardConfig,
+  descriptor: string,
+  weightG?: number
+): string {
   const modsList = [
     config.mods.caseFoam !== 'none' ? `${config.mods.caseFoam.toUpperCase()} case foam` : null,
     config.mods.plateFoam ? 'Plate foam' : null,
@@ -85,7 +90,7 @@ export function formatSpecSheetText(config: KeyboardConfig, descriptor: string):
 
   return [
     `KeebSim Build — ${config.name}`,
-    `Acoustic Profile: ${descriptor}`,
+    `Acoustic Profile: ${descriptor}${weightG ? ` (~${(weightG / 1000).toFixed(2)} kg)` : ''}`,
     `──────────────────────────────`,
     `Layout:      ${config.layout.toUpperCase()}${config.layout === '75' && config.hasKnob ? ' (Rotary Knob)' : ''}`,
     `Case:        ${config.case.material} · ${config.case.finish} (${config.case.color})`,
@@ -94,8 +99,8 @@ export function formatSpecSheetText(config: KeyboardConfig, descriptor: string):
     `Switches:    ${config.switch.id}${config.switch.lubed ? ' · Lubed' : ''}${config.switch.filmed ? ' · Filmed' : ''}`,
     `Stabilizers: ${config.stabilizers}`,
     `Mods:        ${modsList.length ? modsList.join(', ') : 'None (stock)'}`,
-    `Keycaps:     ${config.keycaps.profile.toUpperCase()} ${config.keycaps.material.toUpperCase()} (${config.keycaps.colorwayId})`,
+    `Keycaps:     ${config.keycaps.profile.toUpperCase()} ${config.keycaps.material.toUpperCase()} (${config.keycaps.osLegends.toUpperCase()} · ${config.keycaps.colorwayId})`,
     `Artisan:     ${config.keycaps.artisan}`,
-    `Deskmat:     ${config.deskmat.material}`,
+    `Surface:     ${config.deskmat.material === 'none' ? 'Floating Studio' : config.deskmat.material}`,
   ].join('\n');
 }

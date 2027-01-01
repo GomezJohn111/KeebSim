@@ -2,45 +2,100 @@ import { useEffect } from 'react';
 import { soundEngine } from './audio/soundEngine';
 import { BottomBar } from './components/BottomBar';
 import { CreditsModal } from './components/CreditsModal';
-import { LeftRail } from './components/LeftRail';
+import { InspectorSidebar } from './components/InspectorSidebar';
 import { SaveShareModal } from './components/SaveShareModal';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { SoundTestOverlay } from './components/SoundTestOverlay';
 import { TopBar } from './components/TopBar';
 import { getSwitchById } from './data/catalog';
 import { getLayoutGeometry } from './data/layouts';
 import { KeyboardScene } from './scene/KeyboardScene';
 import { useKeyboardStore } from './store/useKeyboardStore';
+import { CameraPreset } from './types/keyboard';
 import { keyStateBus } from './utils/keyStateBus';
+
+const CAM_KEYS: Record<string, CameraPreset> = {
+  '1': 'studio',
+  '2': 'top',
+  '3': 'side',
+  '4': 'closeup',
+  '5': 'bottom',
+};
 
 export function App() {
   const theme = useKeyboardStore((s) => s.theme);
   const switchId = useKeyboardStore((s) => s.config.switch.id);
 
-  // Sync theme class on document root
   useEffect(() => {
     document.documentElement.classList.toggle('theme-dark', theme === 'dark');
   }, [theme]);
 
-  // Preload active switch's MP3 sprite quietly after mount
+  // Silently prefetch raw MP3 bytes without creating AudioContext before first gesture
   useEffect(() => {
     const sw = getSwitchById(switchId);
     soundEngine.preloadPack(sw.baseSamplePack);
   }, [switchId]);
 
-  // Global physical keyboard typing listener driving 3D key depression + audio
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (document.activeElement as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.repeat || e.metaKey || e.ctrlKey) return;
-
       const state = useKeyboardStore.getState();
-      if (state.saveModalOpen || state.creditsModalOpen) return;
 
-      // Ignore Tab when on switches tab in build mode (used to cycle switches)
-      if (e.key === 'Tab' && state.uiMode === 'build' && state.activeTab === 'switches') {
+      // Escape dismisses open sheets
+      if (e.key === 'Escape') {
+        if (state.saveModalOpen) state.setSaveModalOpen(false);
+        if (state.creditsModalOpen) state.setCreditsModalOpen(false);
+        if (state.shortcutsModalOpen) state.setShortcutsModalOpen(false);
         return;
       }
+
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      // Global Cmd/Ctrl shortcuts
+      if (e.metaKey || e.ctrlKey) {
+        if (e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) state.redo();
+          else state.undo();
+          return;
+        }
+        if (e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          state.redo();
+          return;
+        }
+        if (e.key === '\\') {
+          e.preventDefault();
+          state.toggleSidebarCollapsed();
+          return;
+        }
+        return;
+      }
+
+      if (state.saveModalOpen || state.creditsModalOpen || state.shortcutsModalOpen) return;
+
+      // Build-mode convenience shortcuts (never interfere with Sound Test typing!)
+      if (state.uiMode === 'build' && !e.repeat) {
+        if (e.key === '?') {
+          state.setShortcutsModalOpen(true);
+          return;
+        }
+        if (CAM_KEYS[e.key]) {
+          state.setCameraPreset(CAM_KEYS[e.key]);
+          return;
+        }
+        if (e.key.toLowerCase() === 'e') {
+          state.toggleExploded();
+          return;
+        }
+        if (e.key.toLowerCase() === 'x') {
+          state.toggleXray();
+          return;
+        }
+      }
+
+      if (e.repeat) return;
+      if (e.key === 'Tab' && state.uiMode === 'build' && state.activeTab === 'switches') return;
 
       const cfg = state.getEffectiveConfig();
       const layout = getLayoutGeometry(cfg.layout, cfg.hasKnob);
@@ -76,14 +131,15 @@ export function App() {
   }, []);
 
   return (
-    <main className="relative w-full h-full overflow-hidden">
+    <main className="relative w-full h-full overflow-hidden outline-none border-0">
       <KeyboardScene />
       <TopBar />
-      <LeftRail />
+      <InspectorSidebar />
       <BottomBar />
       <SoundTestOverlay />
       <SaveShareModal />
       <CreditsModal />
+      <ShortcutsModal />
     </main>
   );
 }

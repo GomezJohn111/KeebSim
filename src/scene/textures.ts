@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LegendStyle } from '../types/keyboard';
+import { LegendStyle, OsLegendMode } from '../types/keyboard';
 
 const textureCache = new Map<string, THREE.CanvasTexture>();
 
@@ -9,6 +9,27 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
   c.height = h;
   const ctx = c.getContext('2d')!;
   return [c, ctx];
+}
+
+export function getBrushedMetalRoughnessMap(): THREE.CanvasTexture {
+  const key = 'brushed_metal_rough';
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#888888';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y++) {
+    const v = 112 + Math.floor(Math.random() * 44);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(0, y, 256, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  textureCache.set(key, tex);
+  return tex;
 }
 
 export function getWoodTexture(baseHex = '#6D4C37'): THREE.CanvasTexture {
@@ -23,7 +44,7 @@ export function getWoodTexture(baseHex = '#6D4C37'): THREE.CanvasTexture {
   for (let y = 0; y < 512; y += 2) {
     const wave = Math.sin(y * 0.04) * 8 + Math.sin(y * 0.13) * 3;
     ctx.strokeStyle =
-      (y % 6 === 0)
+      y % 6 === 0
         ? 'rgba(22, 12, 6, 0.16)'
         : 'rgba(255, 226, 196, 0.06)';
     ctx.lineWidth = 1.5;
@@ -155,7 +176,6 @@ export function getPaintersTapeTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#3B78B8';
   ctx.fillRect(0, 0, 256, 256);
 
-  // Overlapping horizontal masking tape strip seams + crepe ridges
   for (let s = 0; s < 4; s++) {
     const sy = s * 64;
     ctx.fillStyle = s % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
@@ -177,16 +197,48 @@ export function getPaintersTapeTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function mapDisplayLabel(
+  code: string,
+  label: string,
+  osLegends: OsLegendMode,
+  legendStyle: LegendStyle
+): string {
+  if (osLegends === 'mac') {
+    if (code === 'MetaLeft') return '⌘';
+    if (code === 'AltLeft' || code === 'AltRight') return '⌥';
+    if (code === 'ControlLeft' || code === 'ControlRight') return legendStyle === 'minimal' ? '⌃' : 'control';
+  }
+  if (legendStyle === 'minimal') {
+    if (code === 'ShiftLeft' || code === 'ShiftRight') return '⇧';
+    if (code === 'Backspace') return '⌫';
+    if (code === 'Enter' || code === 'NumpadEnter') return '↵';
+    if (code === 'Tab') return '⇥';
+    if (code === 'CapsLock') return '⇪';
+    if (code === 'ControlLeft' || code === 'ControlRight') return '⌃';
+  }
+  if (osLegends === 'mac') {
+    if (code === 'Backspace') return 'delete';
+    if (code === 'Enter') return 'return';
+    if (code === 'ShiftLeft' || code === 'ShiftRight') return 'shift';
+    if (code === 'Tab') return 'tab';
+    if (code === 'CapsLock') return 'caps';
+  }
+  return label;
+}
+
 export function getKeycapLegendTexture(
+  code: string,
   label: string,
   subLabel: string | undefined,
   legendStyle: LegendStyle,
+  osLegends: OsLegendMode,
   capHex: string,
   legendHex: string,
   widthU: number,
   heightU: number
 ): THREE.CanvasTexture {
-  const key = `kc_${label}_${subLabel ?? ''}_${legendStyle}_${capHex}_${legendHex}_${widthU}_${heightU}`;
+  const displayLabel = mapDisplayLabel(code, label, osLegends, legendStyle);
+  const key = `kc_${code}_${displayLabel}_${subLabel ?? ''}_${legendStyle}_${osLegends}_${capHex}_${legendHex}_${widthU}_${heightU}`;
   const cached = textureCache.get(key);
   if (cached) return cached;
 
@@ -197,58 +249,53 @@ export function getKeycapLegendTexture(
   const cw = c.width;
   const ch = c.height;
 
-  // Base cap color
   ctx.fillStyle = capHex;
   ctx.fillRect(0, 0, cw, ch);
 
-  // Subtle top-face sculpted rim vignette for tactile crispness
   const grad = ctx.createRadialGradient(cw * 0.5, ch * 0.45, ch * 0.1, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.68);
-  grad.addColorStop(0, 'rgba(255,255,255,0.06)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.08)');
+  grad.addColorStop(0, 'rgba(255,255,255,0.065)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.075)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, cw, ch);
 
-  if (legendStyle !== 'blank' && label) {
+  const sfFont = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Inter", sans-serif';
+
+  if (legendStyle !== 'blank' && displayLabel) {
     ctx.fillStyle = legendHex;
     ctx.textBaseline = 'middle';
 
-    const isAlphaSingle = label.length === 1 && !subLabel;
-    const isArrow = label === '▲' || label === '▼' || label === '◀' || label === '▶';
-    const isWord = label.length > 1;
+    const isIcon = /^[⌘⌥⇧⌫↵⇥⇪⌃▲▼◀▶]$/.test(displayLabel);
+    const isAlphaSingle = displayLabel.length === 1 && !subLabel && !isIcon;
 
-    if (legendStyle === 'minimal') {
+    if (legendStyle === 'minimal' || isIcon) {
       ctx.textAlign = 'center';
-      if (isWord) {
-        ctx.font = `600 ${Math.round(ch * 0.19)}px "Plus Jakarta Sans", "Inter", sans-serif`;
-        ctx.fillText(label.length > 3 ? label.slice(0, 3) : label, cw * 0.5, ch * 0.52);
+      if (isIcon) {
+        ctx.font = `500 ${Math.round(ch * 0.36)}px ${sfFont}`;
+        ctx.fillText(displayLabel, cw * 0.5, ch * 0.52);
+      } else if (displayLabel.length > 1) {
+        ctx.font = `600 ${Math.round(ch * 0.185)}px ${sfFont}`;
+        ctx.fillText(displayLabel.slice(0, 4), cw * 0.5, ch * 0.52);
       } else {
-        ctx.font = `600 ${Math.round(ch * 0.34)}px "Plus Jakarta Sans", "Inter", sans-serif`;
-        ctx.fillText(label, cw * 0.5, ch * 0.5);
+        ctx.font = `600 ${Math.round(ch * 0.34)}px ${sfFont}`;
+        ctx.fillText(displayLabel, cw * 0.5, ch * 0.5);
       }
+    } else if (subLabel) {
+      ctx.textAlign = 'left';
+      ctx.font = `600 ${Math.round(ch * 0.21)}px ${sfFont}`;
+      ctx.globalAlpha = 0.7;
+      ctx.fillText(subLabel, cw * 0.19, ch * 0.31);
+      ctx.globalAlpha = 1;
+      ctx.font = `600 ${Math.round(ch * 0.27)}px ${sfFont}`;
+      ctx.fillText(displayLabel, cw * 0.19, ch * 0.63);
+    } else if (isAlphaSingle) {
+      ctx.textAlign = 'left';
+      ctx.font = `600 ${Math.round(ch * 0.33)}px ${sfFont}`;
+      ctx.fillText(displayLabel, cw * 0.2, ch * 0.4);
     } else {
-      // Standard enthusiast Cherry-style top-left / centered legends
-      if (subLabel) {
-        ctx.textAlign = 'left';
-        ctx.font = `600 ${Math.round(ch * 0.21)}px "Plus Jakarta Sans", "Inter", sans-serif`;
-        ctx.globalAlpha = 0.72;
-        ctx.fillText(subLabel, cw * 0.18, ch * 0.31);
-        ctx.globalAlpha = 1;
-        ctx.font = `700 ${Math.round(ch * 0.27)}px "Plus Jakarta Sans", "Inter", sans-serif`;
-        ctx.fillText(label, cw * 0.18, ch * 0.63);
-      } else if (isArrow) {
-        ctx.textAlign = 'center';
-        ctx.font = `700 ${Math.round(ch * 0.34)}px "Inter", sans-serif`;
-        ctx.fillText(label, cw * 0.5, ch * 0.52);
-      } else if (isAlphaSingle) {
-        ctx.textAlign = 'left';
-        ctx.font = `700 ${Math.round(ch * 0.34)}px "Plus Jakarta Sans", "Inter", sans-serif`;
-        ctx.fillText(label, cw * 0.19, ch * 0.38);
-      } else {
-        ctx.textAlign = widthU >= 1.5 ? 'left' : 'center';
-        const fontSize = label.length >= 5 ? 0.165 : label.length >= 3 ? 0.19 : 0.24;
-        ctx.font = `700 ${Math.round(ch * fontSize)}px "Plus Jakarta Sans", "Inter", sans-serif`;
-        ctx.fillText(label, widthU >= 1.5 ? cw * 0.14 : cw * 0.5, ch * 0.42);
-      }
+      ctx.textAlign = widthU >= 1.5 ? 'left' : 'center';
+      const fontSize = displayLabel.length >= 6 ? 0.165 : displayLabel.length >= 4 ? 0.185 : 0.22;
+      ctx.font = `600 ${Math.round(ch * fontSize)}px ${sfFont}`;
+      ctx.fillText(displayLabel, widthU >= 1.5 ? cw * 0.14 : cw * 0.5, ch * 0.45);
     }
   }
 
@@ -257,8 +304,7 @@ export function getKeycapLegendTexture(
   tex.anisotropy = 4;
   tex.needsUpdate = true;
 
-  // Simple LRU eviction safeguard if user drags color pickers heavily
-  if (textureCache.size > 480) {
+  if (textureCache.size > 540) {
     const first = textureCache.keys().next().value;
     if (first && first.startsWith('kc_')) {
       textureCache.get(first)?.dispose();

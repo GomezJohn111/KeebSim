@@ -32,6 +32,22 @@ export const SWITCHES: SwitchSpec[] = [
     dsp: { pitch: 0.99, lowDb: 2.5, midDb: 1.5, highDb: -0.5, clickBar: 0, tactileBump: 0, dampening: 0 },
   },
   {
+    id: 'milky-yellow',
+    name: 'Gateron Milky Yellow Pro',
+    shortName: 'Milky Yellow',
+    type: 'Linear',
+    actuationG: 50,
+    bottomOutG: 62,
+    soundProfile: 'Warm Creamy',
+    description: 'Iconic smooth linear with milky nylon diffusion and soft bass.',
+    housingTopColor: '#F1EFE7',
+    housingBottomColor: '#25272C',
+    housingOpacity: 0.86,
+    stemColor: '#E6B84C',
+    baseSamplePack: 'eg-oreo',
+    dsp: { pitch: 0.95, lowDb: 3.1, midDb: 1.8, highDb: -1.6, clickBar: 0, tactileBump: 0, dampening: 0.06 },
+  },
+  {
     id: 'black-ink',
     name: 'Gateron Black Ink V2',
     shortName: 'Black Ink V2',
@@ -46,6 +62,22 @@ export const SWITCHES: SwitchSpec[] = [
     stemColor: '#17191D',
     baseSamplePack: 'cherrymx-black-pbt',
     dsp: { pitch: 0.91, lowDb: 4.0, midDb: 0.5, highDb: -2.0, clickBar: 0, tactileBump: 0, dampening: 0.1 },
+  },
+  {
+    id: 'mx-black',
+    name: 'Cherry MX Black Hyperglide',
+    shortName: 'MX Black',
+    type: 'Linear',
+    actuationG: 60,
+    bottomOutG: 80,
+    soundProfile: 'Classic Clack',
+    description: 'Heavy nylon linear treasured for crisp, authoritative top-mount clack.',
+    housingTopColor: '#26282E',
+    housingBottomColor: '#1D1F24',
+    housingOpacity: 1,
+    stemColor: '#141518',
+    baseSamplePack: 'cherrymx-black-pbt',
+    dsp: { pitch: 1.01, lowDb: 1.6, midDb: 2.2, highDb: 1.8, clickBar: 0, tactileBump: 0, dampening: 0 },
   },
   {
     id: 'nk-cream',
@@ -187,8 +219,8 @@ export const CASE_MATERIALS: Array<{
   opacity: number;
 }> = [
   { id: 'aluminum', name: 'Aluminum 6063', tagline: 'CNC Machined', soundNote: 'Clean, resonant & crisp', metalness: 0.82, roughness: 0.28, opacity: 1 },
-  { id: 'polycarbonate', name: 'Polycarbonate', tagline: 'Frosted Clear', soundNote: 'Deep, muted & warm', metalness: 0.05, roughness: 0.36, opacity: 0.76 },
-  { id: 'acrylic', name: 'Stacked Acrylic', tagline: 'Diffused Glow', soundNote: 'Hollow & poppy', metalness: 0.02, roughness: 0.22, opacity: 0.72 },
+  { id: 'polycarbonate', name: 'Polycarbonate', tagline: 'Frosted Clear', soundNote: 'Deep, muted & warm', metalness: 0.05, roughness: 0.32, opacity: 0.72 },
+  { id: 'acrylic', name: 'Stacked Acrylic', tagline: 'Diffused Glow', soundNote: 'Hollow & poppy', metalness: 0.02, roughness: 0.2, opacity: 0.7 },
   { id: 'wood', name: 'Walnut Wood', tagline: 'Hand-Finished', soundNote: 'Organic & rich thock', metalness: 0.0, roughness: 0.72, opacity: 1 },
   { id: 'abs', name: 'ABS Plastic', tagline: 'Lightweight Shell', soundNote: 'Balanced mid-range', metalness: 0.02, roughness: 0.48, opacity: 1 },
 ];
@@ -215,7 +247,7 @@ export const CASE_COLOR_SWATCHES: Array<{ name: string; color: string }> = [
   { name: 'E-White', color: '#ECECE7' },
   { name: 'Silver', color: '#C8CDD3' },
   { name: 'Space Gray', color: '#4B5059' },
-  { name: 'Obsidian', color: '#1F2329' },
+  { name: 'Midnight', color: '#1D1F25' },
   { name: 'Cream', color: '#E4DAC6' },
   { name: 'Sage', color: '#879886' },
   { name: 'Navy', color: '#273852' },
@@ -227,6 +259,7 @@ export const CASE_COLOR_SWATCHES: Array<{ name: string; color: string }> = [
 export const PLATES: Array<{
   id: PlateMaterial;
   name: string;
+  shortName: string;
   stiffness: string;
   soundNote: string;
   color: string;
@@ -234,24 +267,25 @@ export const PLATES: Array<{
   roughness: number;
   opacity: number;
 }> = [
-  { id: 'aluminum', name: 'Aluminum', stiffness: 'Medium-Stiff', soundNote: 'Neutral crisp clack', color: '#C9CFD6', metalness: 0.85, roughness: 0.28, opacity: 1 },
-  { id: 'brass', name: 'Sandblasted Brass', stiffness: 'Very Stiff', soundNote: 'Bright, sharp & dense', color: '#C6A358', metalness: 0.9, roughness: 0.24, opacity: 1 },
-  { id: 'polycarbonate', name: 'Polycarbonate', stiffness: 'Soft Flex', soundNote: 'Deep muted thock', color: '#D7E2EC', metalness: 0.05, roughness: 0.34, opacity: 0.72 },
-  { id: 'fr4', name: 'FR4 (Fiberglass)', stiffness: 'Balanced', soundNote: 'Warm & slightly poppy', color: '#21262B', metalness: 0.15, roughness: 0.52, opacity: 1 },
-  { id: 'pom', name: 'POM (Delrin)', stiffness: 'Bouncy Soft', soundNote: 'Creamy, round & deep', color: '#2C2F36', metalness: 0.02, roughness: 0.44, opacity: 1 },
-  { id: 'carbon-fiber', name: 'Carbon Fiber', stiffness: 'Stiff & Light', soundNote: 'Snappy high-mid bite', color: '#2B2E33', metalness: 0.32, roughness: 0.38, opacity: 1 },
+  { id: 'aluminum', name: 'Aluminum', shortName: 'Alu', stiffness: 'Medium-Stiff', soundNote: 'Neutral crisp clack', color: '#C9CFD6', metalness: 0.85, roughness: 0.28, opacity: 1 },
+  { id: 'brass', name: 'Sandblasted Brass', shortName: 'Brass', stiffness: 'Very Stiff', soundNote: 'Bright, sharp & dense', color: '#C6A358', metalness: 0.9, roughness: 0.24, opacity: 1 },
+  { id: 'polycarbonate', name: 'Polycarbonate', shortName: 'PC', stiffness: 'Soft Flex', soundNote: 'Deep muted thock', color: '#D7E2EC', metalness: 0.05, roughness: 0.34, opacity: 0.72 },
+  { id: 'fr4', name: 'FR4 (Fiberglass)', shortName: 'FR4', stiffness: 'Balanced', soundNote: 'Warm & slightly poppy', color: '#21262B', metalness: 0.15, roughness: 0.52, opacity: 1 },
+  { id: 'pom', name: 'POM (Delrin)', shortName: 'POM', stiffness: 'Bouncy Soft', soundNote: 'Creamy, round & deep', color: '#2C2F36', metalness: 0.02, roughness: 0.44, opacity: 1 },
+  { id: 'carbon-fiber', name: 'Carbon Fiber', shortName: 'CF', stiffness: 'Stiff & Light', soundNote: 'Snappy high-mid bite', color: '#2B2E33', metalness: 0.32, roughness: 0.38, opacity: 1 },
 ];
 
 export const CASE_FOAMS: Array<{
   id: CaseFoamType;
   name: string;
+  shortName: string;
   soundNote: string;
   color: string;
 }> = [
-  { id: 'none', name: 'No Case Foam', soundNote: 'Open resonance & hollow air', color: '#CBD2DA' },
-  { id: 'poron', name: 'Poron Foam', soundNote: 'Kills hollowness, soft thock', color: '#26292E' },
-  { id: 'eva', name: 'EVA Foam', soundNote: 'Firm dampening, balanced pop', color: '#393E47' },
-  { id: 'silicone', name: 'Silicone Pour', soundNote: 'Ultra-dense deadened floor', color: '#7D8590' },
+  { id: 'none', name: 'No Foam', shortName: 'None', soundNote: 'Open resonance', color: '#CBD2DA' },
+  { id: 'poron', name: 'Poron Foam', shortName: 'Poron', soundNote: 'Soft, warm thock', color: '#26292E' },
+  { id: 'eva', name: 'EVA Foam', shortName: 'EVA', soundNote: 'Firm & balanced', color: '#393E47' },
+  { id: 'silicone', name: 'Silicone Pour', shortName: 'Silicone', soundNote: 'Ultra-dense damp', color: '#7D8590' },
 ];
 
 export const STABILIZER_OPTIONS: Array<{
@@ -323,12 +357,12 @@ export const KEYCAP_COLORWAYS: ColorwayPreset[] = [
   {
     id: 'bow',
     name: 'Minimal BoW',
-    colors: { alpha: '#F4F4F0', modifier: '#E4E5E2', accent: '#3B4252', space: '#F4F4F0', legend: '#242933' },
+    colors: { alpha: '#F5F5F2', modifier: '#E5E6E3', accent: '#1D1D1F', space: '#F5F5F2', legend: '#1D1D1F' },
   },
   {
     id: 'wob',
     name: 'Classic WoB',
-    colors: { alpha: '#22252B', modifier: '#1B1D22', accent: '#D97B48', space: '#22252B', legend: '#EFEFE9' },
+    colors: { alpha: '#22252B', modifier: '#1B1D22', accent: '#E07A5F', space: '#22252B', legend: '#EFEFE9' },
   },
   {
     id: 'matcha',
@@ -354,6 +388,16 @@ export const KEYCAP_COLORWAYS: ColorwayPreset[] = [
     id: 'bento',
     name: 'Bento Coral',
     colors: { alpha: '#F0ECE3', modifier: '#3C5970', accent: '#DF6D5B', space: '#DF6D5B', legend: '#2A3945' },
+  },
+  {
+    id: 'mizu',
+    name: 'Arctic Mizu',
+    colors: { alpha: '#EEF4F8', modifier: '#2F455C', accent: '#8CC0DE', space: '#8CC0DE', legend: '#1F3042' },
+  },
+  {
+    id: 'espresso',
+    name: 'Warm Espresso',
+    colors: { alpha: '#EFE8DC', modifier: '#3B302A', accent: '#B37A55', space: '#3B302A', legend: '#2A221E' },
   },
   {
     id: 'cyber',
@@ -382,6 +426,7 @@ export const DESKMAT_MATERIALS: Array<{
   roughness: number;
   metalness: number;
 }> = [
+  { id: 'none', name: 'Floating Studio', soundNote: 'Pure borderless stage', defaultColor: '#F5F5F7', roughness: 1, metalness: 0 },
   { id: 'cloth', name: 'Woven Cloth', soundNote: 'Clean muted base', defaultColor: '#DCDCE0', roughness: 0.92, metalness: 0 },
   { id: 'felt', name: 'Wool Felt', soundNote: 'Warm soft dampening', defaultColor: '#505359', roughness: 0.98, metalness: 0 },
   { id: 'wood-desk', name: 'Bare Wood Desk', soundNote: 'Livelier table echo', defaultColor: '#B89572', roughness: 0.65, metalness: 0.02 },
@@ -402,12 +447,12 @@ export const DESKMAT_COLORS = [
 export const RGB_SWATCHES = [
   '#FFFFFF',
   '#7DD3FC',
-  '#38BDF8',
+  '#0A84FF',
   '#34D399',
   '#FBBF24',
   '#FB7185',
   '#F97316',
-  '#A5B4FC',
+  '#BFDBFE',
 ];
 
 export function getSwitchById(id: SwitchId): SwitchSpec {

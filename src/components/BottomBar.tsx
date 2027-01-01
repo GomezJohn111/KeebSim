@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Play, Square, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, Play, Square, Volume2, VolumeX } from 'lucide-react';
 import { computeAcousticProfile } from '../audio/acousticProfile';
 import { soundEngine } from '../audio/soundEngine';
 import { getSwitchById } from '../data/catalog';
@@ -15,6 +15,8 @@ export function BottomBar() {
   const volume = useKeyboardStore((s) => s.volume);
   const muted = useKeyboardStore((s) => s.muted);
   const isAutoPlaying = useKeyboardStore((s) => s.isAutoPlaying);
+  const autoPlayPattern = useKeyboardStore((s) => s.autoPlayPattern);
+  const sidebarCollapsed = useKeyboardStore((s) => s.sidebarCollapsed);
 
   const setVolume = useKeyboardStore((s) => s.setVolume);
   const toggleMuted = useKeyboardStore((s) => s.toggleMuted);
@@ -41,41 +43,40 @@ export function BottomBar() {
       () => {
         keyStateBus.clearAll();
         setIsAutoPlaying(false);
-      }
+      },
+      autoPlayPattern
     );
   };
 
   return (
-    <div className="hidden md:flex fixed bottom-4 left-4 right-4 z-20 justify-center pointer-events-none">
-      <div className="pointer-events-auto glass-panel rounded-full px-4 py-2.5 shadow-lg flex items-center gap-4 max-w-[780px] w-full">
-        {/* Play Demo */}
+    <div
+      className={`hidden md:flex fixed bottom-4 right-4 z-20 justify-center pointer-events-none transition-all duration-300 ${
+        sidebarCollapsed ? 'left-4' : 'left-[360px]'
+      }`}
+    >
+      <div className="pointer-events-auto hig-material rounded-full px-3 py-2 flex items-center gap-3.5 max-w-[680px] w-full">
         <button
           id="btn-autoplay-bar"
           type="button"
           onClick={handleAutoPlay}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-semibold hover:opacity-90 transition cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-[12px] font-semibold transition cursor-pointer shrink-0"
         >
           {isAutoPlaying ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
-          {isAutoPlaying ? 'Stop' : 'Play Sound Test'}
+          {isAutoPlaying ? 'Stop' : 'Play'}
         </button>
 
-        {/* Summary */}
-        <div className="min-w-0 flex-1 flex items-center gap-3">
-          <div className="min-w-0">
-            <div className="text-[12.5px] font-semibold text-[var(--text)] truncate">
-              {profile.descriptor} · {sw.shortName}
-            </div>
-            <div className="text-[10.5px] text-[var(--text-muted)] truncate">
-              Type anywhere on your keyboard or click any 3D key
-            </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[12.5px] font-semibold text-[var(--text)] truncate">
+            {profile.descriptor} · {sw.shortName}
+          </div>
+          <div className="text-[10.5px] text-[var(--text-subtle)] truncate font-mono-keeb">
+            ~{profile.estimatedPeakHz} Hz · Type or click any key
           </div>
         </div>
 
-        {/* Live Mini Spectrum */}
-        <SpectrumBars bars={12} height={20} className="text-[var(--text)] shrink-0" />
+        <SpectrumBars bars={12} height={18} className="text-[var(--text)] shrink-0" />
 
-        {/* Volume */}
-        <div className="flex items-center gap-2 shrink-0 border-l border-[var(--border)] pl-3">
+        <div className="flex items-center gap-2 shrink-0 border-l hig-divider pl-3">
           <button
             type="button"
             onClick={() => {
@@ -102,7 +103,7 @@ export function BottomBar() {
                 soundEngine.setMuted(false);
               }
             }}
-            className="keeb-slider w-16"
+            className="hig-slider w-16"
             aria-label="Volume"
           />
         </div>
@@ -110,9 +111,9 @@ export function BottomBar() {
         <button
           type="button"
           onClick={() => setUiMode('soundtest')}
-          className="text-[11.5px] font-semibold text-[var(--text-muted)] hover:text-[var(--text)] border-l border-[var(--border)] pl-3 shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--accent)] hover:opacity-80 border-l hig-divider pl-3 pr-1 shrink-0 cursor-pointer"
         >
-          Focus Mode →
+          Focus <ArrowRight className="w-3 h-3" />
         </button>
       </div>
     </div>

@@ -198,6 +198,14 @@ export function ArtisanIsoSvg({ id, size = 42 }: { id: ArtisanId; size?: number 
 }
 
 export function DeskmatIsoSvg({ material, color, size = 44 }: { material: DeskmatMaterial; color: string; size?: number }) {
+  if (material === 'none') {
+    return (
+      <svg width={size} height={size * 0.65} viewBox="0 0 56 36" fill="none" aria-hidden="true">
+        <rect x="6" y="7" width="44" height="22" rx="5" stroke="currentColor" strokeOpacity="0.32" strokeWidth="1.2" strokeDasharray="3 3" />
+        <rect x="15" y="13" width="26" height="10" rx="2.5" fill="currentColor" fillOpacity="0.16" />
+      </svg>
+    );
+  }
   return (
     <svg width={size} height={size * 0.65} viewBox="0 0 56 36" fill="none" aria-hidden="true">
       <rect x="4" y="6" width="48" height="24" rx="4" fill={color} stroke="#1F2937" strokeWidth="1.2" />

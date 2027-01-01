@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CASE_MATERIALS } from '../../data/catalog';
 import { KeyboardConfig } from '../../types/keyboard';
 import { getCaseFrameGeometry, getRoundedSlabGeometry } from '../geometries';
-import { getWoodTexture } from '../textures';
+import { getBrushedMetalRoughnessMap, getWoodTexture } from '../textures';
 
 interface CaseLayerProps {
   config: KeyboardConfig;
@@ -27,8 +27,8 @@ export function CaseLayer({
   const topRef = useRef<THREE.Group>(null);
   const underglowMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
-  const outerW = totalWidth + 0.92;
-  const outerD = totalDepth + 0.92;
+  const outerW = totalWidth + 0.96;
+  const outerD = totalDepth + 0.96;
   const innerW = totalWidth + 0.14;
   const innerD = totalDepth + 0.14;
 
@@ -38,6 +38,10 @@ export function CaseLayer({
   );
   const lowerWallGeom = useMemo(
     () => getCaseFrameGeometry(outerW, outerD, innerW, innerD, 0.32, 0.34),
+    [outerW, outerD, innerW, innerD]
+  );
+  const acrylicSheetGeom = useMemo(
+    () => getCaseFrameGeometry(outerW, outerD, innerW, innerD, 0.15, 0.34),
     [outerW, outerD, innerW, innerD]
   );
   const topBezelGeom = useMemo(
@@ -54,21 +58,26 @@ export function CaseLayer({
     () => (config.case.material === 'wood' ? getWoodTexture(config.case.color) : null),
     [config.case.material, config.case.color]
   );
+  const brushedMap = useMemo(
+    () => (config.case.finish === 'brushed' ? getBrushedMetalRoughnessMap() : null),
+    [config.case.finish]
+  );
 
   const finishRoughnessOffset =
     config.case.finish === 'glossy'
-      ? -0.22
+      ? -0.2
       : config.case.finish === 'frosted'
         ? 0.16
         : config.case.finish === 'matte'
           ? 0.12
           : config.case.finish === 'brushed'
-            ? -0.06
+            ? -0.04
             : 0;
 
   const roughness = Math.max(0.08, Math.min(0.95, matSpec.roughness + finishRoughnessOffset));
-  const isTranslucentCase =
-    xray || config.case.material === 'polycarbonate' || config.case.material === 'acrylic';
+  const isAcrylic = config.case.material === 'acrylic';
+  const isPC = config.case.material === 'polycarbonate';
+  const isTranslucentCase = xray || isPC || isAcrylic;
   const topOpacity = xray ? 0.2 : matSpec.opacity;
   const bottomOpacity = xray ? 0.28 : matSpec.opacity;
 
@@ -95,11 +104,10 @@ export function CaseLayer({
       const { underglowMode, underglowColor, underglowBrightness } = config.rgb;
       if (underglowMode === 'off' || underglowBrightness <= 0.01) {
         underglowMatRef.current.emissiveIntensity = 0;
-        underglowMatRef.current.color.set('#E2E8F0');
-        underglowMatRef.current.opacity = 0.0;
+        underglowMatRef.current.opacity = 0;
       } else {
         const t = state.clock.elapsedTime;
-        let intensity = underglowBrightness * 1.9;
+        let intensity = underglowBrightness * 2.0;
         if (underglowMode === 'breathing') {
           intensity *= 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.2));
         }
@@ -116,7 +124,6 @@ export function CaseLayer({
     }
   });
 
-  // Mount hardware visual markers
   const standoffPositions = useMemo(() => {
     const sx = innerW / 2 - 0.16;
     const sz = innerD / 2 - 0.16;
@@ -133,38 +140,91 @@ export function CaseLayer({
     ];
   }, [innerW, innerD, config.case.mount]);
 
+  const feetPositions: Array<[number, number]> = [
+    [-outerW / 2 + 0.95, -outerD / 2 + 0.72],
+    [outerW / 2 - 0.95, -outerD / 2 + 0.72],
+    [-outerW / 2 + 0.95, outerD / 2 - 0.72],
+    [outerW / 2 - 0.95, outerD / 2 - 0.72],
+  ];
+
+  const renderCaseMaterial = (opacity: number, depthWrite = true) =>
+    isPC || isAcrylic ? (
+      <meshPhysicalMaterial
+        color={config.case.color}
+        metalness={matSpec.metalness}
+        roughness={roughness}
+        clearcoat={isAcrylic ? 0.55 : 0.32}
+        clearcoatRoughness={0.18}
+        transparent
+        opacity={opacity}
+        depthWrite={depthWrite}
+      />
+    ) : (
+      <meshStandardMaterial
+        map={woodTex ?? undefined}
+        roughnessMap={brushedMap ?? undefined}
+        color={woodTex ? '#FFFFFF' : config.case.color}
+        metalness={matSpec.metalness}
+        roughness={roughness}
+        transparent={isTranslucentCase}
+        opacity={opacity}
+        depthWrite={depthWrite}
+      />
+    );
+
   return (
     <group>
       {/* Bottom Housing */}
       <group ref={bottomRef} position={[0, 0, 0]}>
         <mesh geometry={baseGeom} castShadow receiveShadow position={[0, -0.1, 0]}>
-          <meshStandardMaterial
-            map={woodTex ?? undefined}
-            color={woodTex ? '#FFFFFF' : config.case.color}
-            metalness={matSpec.metalness}
-            roughness={roughness}
-            transparent={isTranslucentCase}
-            opacity={bottomOpacity}
-          />
+          {renderCaseMaterial(bottomOpacity)}
         </mesh>
 
-        {/* Lower wall cavity */}
-        <mesh geometry={lowerWallGeom} castShadow receiveShadow position={[0, 0.22, 0]}>
-          <meshStandardMaterial
-            map={woodTex ?? undefined}
-            color={woodTex ? '#FFFFFF' : config.case.color}
-            metalness={matSpec.metalness}
-            roughness={roughness}
-            transparent={isTranslucentCase}
-            opacity={bottomOpacity}
-          />
+        {/* Lower wall cavity (stacked sheets for Acrylic!) */}
+        {isAcrylic ? (
+          [0.06, 0.22, 0.38].map((ly, idx) => (
+            <mesh key={idx} geometry={acrylicSheetGeom} castShadow receiveShadow position={[0, ly, 0]}>
+              <meshPhysicalMaterial
+                color={idx === 1 ? '#FFFFFF' : config.case.color}
+                roughness={idx === 1 ? 0.48 : 0.18}
+                clearcoat={0.5}
+                transparent
+                opacity={xray ? 0.22 : idx === 1 ? 0.58 : 0.72}
+                depthWrite={!xray}
+              />
+            </mesh>
+          ))
+        ) : (
+          <mesh geometry={lowerWallGeom} castShadow receiveShadow position={[0, 0.22, 0]}>
+            {renderCaseMaterial(bottomOpacity)}
+          </mesh>
+        )}
+
+        {/* Machined brass rear bottom weight */}
+        <mesh position={[0, -0.535, -0.35]} castShadow receiveShadow>
+          <boxGeometry args={[outerW * 0.44, 0.06, outerD * 0.36]} />
+          <meshStandardMaterial color="#C8A559" metalness={0.92} roughness={0.22} />
         </mesh>
 
-        {/* Brass rear weight accent bar visible from side/bottom */}
-        <mesh position={[0, -0.53, -0.3]} castShadow receiveShadow>
-          <boxGeometry args={[outerW * 0.42, 0.06, outerD * 0.35]} />
-          <meshStandardMaterial color="#C8A559" metalness={0.9} roughness={0.22} />
-        </mesh>
+        {/* 4 Silicone Rubber Feet */}
+        {feetPositions.map(([fx, fz], i) => (
+          <mesh key={i} position={[fx, -0.56, fz]} receiveShadow>
+            <boxGeometry args={[0.92, 0.07, 0.28]} />
+            <meshStandardMaterial color="#25282E" roughness={0.92} metalness={0} />
+          </mesh>
+        ))}
+
+        {/* Rear recessed USB-C port frame */}
+        <group position={[-outerW * 0.28, -0.18, -outerD / 2 - 0.02]}>
+          <mesh>
+            <boxGeometry args={[0.68, 0.26, 0.1]} />
+            <meshStandardMaterial color="#1E2025" metalness={0.6} roughness={0.4} />
+          </mesh>
+          <mesh position={[0, 0, -0.02]}>
+            <boxGeometry args={[0.42, 0.11, 0.08]} />
+            <meshStandardMaterial color="#9BA3B0" metalness={0.9} roughness={0.22} />
+          </mesh>
+        </group>
 
         {/* Mount hardware detail */}
         {standoffPositions.map(([x, z], i) => (
@@ -182,7 +242,7 @@ export function CaseLayer({
           </mesh>
         ))}
 
-        {/* Case Underglow RGB Strip */}
+        {/* Case Underglow RGB Diffuser Strip */}
         <mesh geometry={underglowGeom} position={[0, -0.34, 0]}>
           <meshStandardMaterial
             ref={underglowMatRef}
@@ -199,17 +259,8 @@ export function CaseLayer({
       {/* Top Bezel Frame */}
       <group ref={topRef} position={[0, 0.5, 0]}>
         <mesh geometry={topBezelGeom} castShadow={!xray} receiveShadow>
-          <meshStandardMaterial
-            map={woodTex ?? undefined}
-            color={woodTex ? '#FFFFFF' : config.case.color}
-            metalness={matSpec.metalness}
-            roughness={roughness}
-            transparent={isTranslucentCase}
-            opacity={topOpacity}
-            depthWrite={!xray}
-          />
+          {renderCaseMaterial(topOpacity, !xray)}
         </mesh>
-        {/* Force break silicone pads shown around bezel corners when enabled */}
         {config.mods.forceBreak &&
           [
             [-outerW / 2 + 0.35, -outerD / 2 + 0.35],

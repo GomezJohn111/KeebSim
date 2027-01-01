@@ -1,8 +1,10 @@
 import { create } from 'zustand';
-import { getSwitchById, KEYCAP_COLORWAYS } from '../data/catalog';
+import { getSwitchById, KEYCAP_COLORWAYS, PLATES } from '../data/catalog';
 import { BUILD_PRESETS, DEFAULT_CONFIG } from '../data/presets';
 import {
   ArtisanId,
+  AutoPlayPattern,
+  CameraPreset,
   CaseFinish,
   CaseFoamType,
   CaseMaterial,
@@ -14,6 +16,7 @@ import {
   LayoutId,
   LegendStyle,
   MountStyle,
+  OsLegendMode,
   PlateMaterial,
   RgbMode,
   SavedBuild,
@@ -24,6 +27,7 @@ import {
 import { decodeBuildFromHash, encodeBuildToHash } from '../utils/share';
 
 const STORAGE_KEY = 'keebsim_saved_builds_v1';
+const MAX_HISTORY = 40;
 
 function loadSavedBuilds(): SavedBuild[] {
   try {
@@ -54,6 +58,9 @@ function getInitialConfig(): KeyboardConfig {
 
 export interface KeyboardStore {
   config: KeyboardConfig;
+  past: KeyboardConfig[];
+  future: KeyboardConfig[];
+
   uiMode: 'build' | 'soundtest';
   activeTab: CustomizerTab;
   theme: 'light' | 'dark';
@@ -62,13 +69,18 @@ export interface KeyboardStore {
   volume: number;
   muted: boolean;
   paintMode: boolean;
+  paintTool: 'brush' | 'eraser';
   paintColor: string;
+  cameraPreset: CameraPreset;
   cameraResetTick: number;
+  sidebarCollapsed: boolean;
   mobileDrawerOpen: boolean;
+  autoPlayPattern: AutoPlayPattern;
 
   // Modals
   saveModalOpen: boolean;
   creditsModalOpen: boolean;
+  shortcutsModalOpen: boolean;
 
   // A/B Compare
   abSnapshot: { label: string; config: KeyboardConfig } | null;
@@ -82,6 +94,9 @@ export interface KeyboardStore {
 
   // Actions
   getEffectiveConfig: () => KeyboardConfig;
+  undo: () => void;
+  redo: () => void;
+  resetToDefault: () => void;
   setUiMode: (mode: 'build' | 'soundtest') => void;
   setActiveTab: (tab: CustomizerTab) => void;
   setTheme: (theme: 'light' | 'dark') => void;
@@ -93,11 +108,17 @@ export interface KeyboardStore {
   setVolume: (v: number) => void;
   toggleMuted: () => void;
   setPaintMode: (val: boolean) => void;
+  setPaintTool: (tool: 'brush' | 'eraser') => void;
   setPaintColor: (color: string) => void;
+  setCameraPreset: (preset: CameraPreset) => void;
   triggerCameraReset: () => void;
+  setSidebarCollapsed: (val: boolean) => void;
+  toggleSidebarCollapsed: () => void;
   setMobileDrawerOpen: (open: boolean) => void;
+  setAutoPlayPattern: (pattern: AutoPlayPattern) => void;
   setSaveModalOpen: (open: boolean) => void;
   setCreditsModalOpen: (open: boolean) => void;
+  setShortcutsModalOpen: (open: boolean) => void;
   setIsAutoPlaying: (val: boolean) => void;
 
   // Config mutators
@@ -121,8 +142,10 @@ export interface KeyboardStore {
   setColorway: (colorwayId: string) => void;
   setKeycapColor: (zone: keyof KeyboardConfig['keycaps']['colors'], color: string) => void;
   setLegendStyle: (style: LegendStyle) => void;
+  setOsLegends: (os: OsLegendMode) => void;
   setArtisan: (artisan: ArtisanId) => void;
   paintKey: (code: string, color?: string) => void;
+  eraseKeyColor: (code: string) => void;
   clearPaintedKeys: () => void;
   setRgb: (patch: Partial<KeyboardConfig['rgb']>) => void;
   setPerKeyRgbMode: (mode: RgbMode) => void;
@@ -145,17 +168,26 @@ export interface KeyboardStore {
 
 function mutateConfig(
   state: KeyboardStore,
-  updater: (prev: KeyboardConfig) => KeyboardConfig
+  updater: (prev: KeyboardConfig) => KeyboardConfig,
+  recordHistory = true
 ): Partial<KeyboardStore> {
   const next = updater(state.config);
+  if (!recordHistory) {
+    return { config: next, abActiveSlot: 'current' };
+  }
+  const past = [...state.past, structuredClone(state.config)].slice(-MAX_HISTORY);
   return {
     config: next,
+    past,
+    future: [],
     abActiveSlot: 'current',
   };
 }
 
 export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   config: getInitialConfig(),
+  past: [],
+  future: [],
   uiMode: 'build',
   activeTab: 'switches',
   theme: 'light',
@@ -164,11 +196,16 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   volume: 0.8,
   muted: false,
   paintMode: false,
+  paintTool: 'brush',
   paintColor: '#DF6D5B',
+  cameraPreset: 'studio',
   cameraResetTick: 0,
+  sidebarCollapsed: false,
   mobileDrawerOpen: false,
+  autoPlayPattern: 'cadence',
   saveModalOpen: false,
   creditsModalOpen: false,
+  shortcutsModalOpen: false,
   abSnapshot: null,
   abActiveSlot: 'current',
   isAutoPlaying: false,
@@ -182,8 +219,37 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
     return s.config;
   },
 
-  setUiMode: (uiMode) => set({ uiMode, paintMode: uiMode === 'soundtest' ? false : get().paintMode }),
-  setActiveTab: (activeTab) => set({ activeTab, paintMode: activeTab !== 'keycaps' ? false : get().paintMode }),
+  undo: () => {
+    const s = get();
+    if (s.past.length === 0) return;
+    const prev = s.past[s.past.length - 1];
+    const past = s.past.slice(0, -1);
+    const future = [structuredClone(s.config), ...s.future].slice(0, MAX_HISTORY);
+    set({ config: prev, past, future, abActiveSlot: 'current' });
+  },
+
+  redo: () => {
+    const s = get();
+    if (s.future.length === 0) return;
+    const next = s.future[0];
+    const future = s.future.slice(1);
+    const past = [...s.past, structuredClone(s.config)].slice(-MAX_HISTORY);
+    set({ config: next, past, future, abActiveSlot: 'current' });
+  },
+
+  resetToDefault: () =>
+    set((s) => mutateConfig(s, () => structuredClone(DEFAULT_CONFIG))),
+
+  setUiMode: (uiMode) =>
+    set({
+      uiMode,
+      paintMode: uiMode === 'soundtest' ? false : get().paintMode,
+    }),
+  setActiveTab: (activeTab) =>
+    set({
+      activeTab,
+      paintMode: activeTab !== 'keycaps' ? false : get().paintMode,
+    }),
   setTheme: (theme) => set({ theme }),
   toggleTheme: () => set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })),
   setExploded: (exploded) => set({ exploded }),
@@ -193,23 +259,30 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   setVolume: (volume) => set({ volume: Math.max(0, Math.min(1, volume)) }),
   toggleMuted: () => set((s) => ({ muted: !s.muted })),
   setPaintMode: (paintMode) => set({ paintMode }),
-  setPaintColor: (paintColor) => set({ paintColor }),
-  triggerCameraReset: () => set((s) => ({ cameraResetTick: s.cameraResetTick + 1 })),
+  setPaintTool: (paintTool) => set({ paintTool }),
+  setPaintColor: (paintColor) => set({ paintColor, paintTool: 'brush' }),
+  setCameraPreset: (cameraPreset) =>
+    set((s) => ({ cameraPreset, cameraResetTick: s.cameraResetTick + 1 })),
+  triggerCameraReset: () =>
+    set((s) => ({ cameraPreset: 'studio', cameraResetTick: s.cameraResetTick + 1 })),
+  setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+  toggleSidebarCollapsed: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   setMobileDrawerOpen: (mobileDrawerOpen) => set({ mobileDrawerOpen }),
+  setAutoPlayPattern: (autoPlayPattern) => set({ autoPlayPattern }),
   setSaveModalOpen: (saveModalOpen) => set({ saveModalOpen }),
   setCreditsModalOpen: (creditsModalOpen) => set({ creditsModalOpen }),
+  setShortcutsModalOpen: (shortcutsModalOpen) => set({ shortcutsModalOpen }),
   setIsAutoPlaying: (isAutoPlaying) => set({ isAutoPlaying }),
 
   loadPreset: (presetId) => {
     const preset = BUILD_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
-    set({
-      config: structuredClone(preset.config),
-      abActiveSlot: 'current',
+    set((s) => ({
+      ...mutateConfig(s, () => structuredClone(preset.config)),
       paintMode: false,
-    });
+    }));
   },
-  setConfig: (config) => set({ config: structuredClone(config), abActiveSlot: 'current' }),
+  setConfig: (config) => set((s) => mutateConfig(s, () => structuredClone(config))),
   setLayout: (layout) =>
     set((s) =>
       mutateConfig(s, (prev) => ({
@@ -272,6 +345,8 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
     ),
   setLegendStyle: (legendStyle) =>
     set((s) => mutateConfig(s, (prev) => ({ ...prev, keycaps: { ...prev.keycaps, legendStyle } }))),
+  setOsLegends: (osLegends) =>
+    set((s) => mutateConfig(s, (prev) => ({ ...prev, keycaps: { ...prev.keycaps, osLegends } }))),
   setArtisan: (artisan) =>
     set((s) => mutateConfig(s, (prev) => ({ ...prev, keycaps: { ...prev.keycaps, artisan } }))),
   paintKey: (code, color) =>
@@ -287,6 +362,15 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
         },
       }))
     ),
+  eraseKeyColor: (code) =>
+    set((s) => {
+      if (!(code in s.config.keycaps.perKeyColors)) return {};
+      return mutateConfig(s, (prev) => {
+        const next = { ...prev.keycaps.perKeyColors };
+        delete next[code];
+        return { ...prev, keycaps: { ...prev.keycaps, perKeyColors: next } };
+      });
+    }),
   clearPaintedKeys: () =>
     set((s) => mutateConfig(s, (prev) => ({ ...prev, keycaps: { ...prev.keycaps, perKeyColors: {} } }))),
   setRgb: (patch) =>
@@ -308,15 +392,8 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   captureAbSnapshot: (label) => {
     const s = get();
     const sw = getSwitchById(s.config.switch.id);
-    const shortPlate: Record<PlateMaterial, string> = {
-      aluminum: 'Alu',
-      brass: 'Brass',
-      polycarbonate: 'PC',
-      fr4: 'FR4',
-      pom: 'POM',
-      'carbon-fiber': 'CF',
-    };
-    const defaultLabel = label ?? `${sw.shortName} · ${shortPlate[s.config.plate]}`;
+    const shortPlate = PLATES.find((p) => p.id === s.config.plate)?.shortName ?? s.config.plate;
+    const defaultLabel = label ?? `${sw.shortName} · ${shortPlate}`;
     set({
       abSnapshot: {
         label: defaultLabel,
@@ -352,7 +429,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   loadSavedBuild: (id) => {
     const entry = get().savedBuilds.find((b) => b.id === id);
     if (!entry) return;
-    set({ config: structuredClone(entry.config), abActiveSlot: 'current' });
+    set((s) => mutateConfig(s, () => structuredClone(entry.config)));
   },
   deleteSavedBuild: (id) => {
     const next = get().savedBuilds.filter((b) => b.id !== id);

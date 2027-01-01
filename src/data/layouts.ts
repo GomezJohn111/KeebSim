@@ -243,7 +243,7 @@ export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeo
         ['Pause', 'PAUSE', 1, { zone: 'modifier' }],
       ];
       if (!hasKnob) {
-        fRow.push(['Delete', 'DEL', 1, { zone: 'modifier' }]);
+        fRow.push(['Insert', 'INS', 1, { zone: 'modifier' }]);
       }
       const keys = [
         ...buildRow(fRow, 0, 0, 0),
@@ -384,7 +384,7 @@ export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeo
         ...buildRow(
           [
             ...BOTTOM_ROW_COMPACT,
-            ['Numpad0', '0', 2, { stab: true }],
+            ['Numpad0', '0', 1],
             ['NumpadDecimal', '.', 1],
           ],
           0,

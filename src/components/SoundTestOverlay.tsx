@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { GitCompare, Play, RotateCcw, Square, Volume2, VolumeX } from 'lucide-react';
+import { GitCompare, Play, RotateCcw, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
 import { computeAcousticProfile } from '../audio/acousticProfile';
 import { soundEngine } from '../audio/soundEngine';
-import { getSwitchById } from '../data/catalog';
+import { getSwitchById, PLATES } from '../data/catalog';
 import { TYPING_PASSAGES } from '../data/passages';
 import { useKeyboardStore } from '../store/useKeyboardStore';
+import { AutoPlayPattern } from '../types/keyboard';
 import { keyStateBus } from '../utils/keyStateBus';
 import { getConfigDiffSummary } from '../utils/share';
 import { SpectrumBars } from './SpectrumBars';
+
+const DEMO_PATTERNS: Array<{ id: AutoPlayPattern; label: string }> = [
+  { id: 'cadence', label: 'Cadence' },
+  { id: 'fast', label: 'Fast' },
+  { id: 'stabs', label: 'Stabs' },
+  { id: 'slow', label: 'Slow' },
+];
 
 export function SoundTestOverlay() {
   const uiMode = useKeyboardStore((s) => s.uiMode);
@@ -17,6 +25,7 @@ export function SoundTestOverlay() {
   const volume = useKeyboardStore((s) => s.volume);
   const muted = useKeyboardStore((s) => s.muted);
   const isAutoPlaying = useKeyboardStore((s) => s.isAutoPlaying);
+  const autoPlayPattern = useKeyboardStore((s) => s.autoPlayPattern);
 
   const captureAbSnapshot = useKeyboardStore((s) => s.captureAbSnapshot);
   const setAbActiveSlot = useKeyboardStore((s) => s.setAbActiveSlot);
@@ -24,6 +33,7 @@ export function SoundTestOverlay() {
   const setVolume = useKeyboardStore((s) => s.setVolume);
   const toggleMuted = useKeyboardStore((s) => s.toggleMuted);
   const setIsAutoPlaying = useKeyboardStore((s) => s.setIsAutoPlaying);
+  const setAutoPlayPattern = useKeyboardStore((s) => s.setAutoPlayPattern);
 
   const [passageIdx, setPassageIdx] = useState(0);
   const [typed, setTyped] = useState('');
@@ -31,6 +41,7 @@ export function SoundTestOverlay() {
 
   const activeConfig = abActiveSlot === 'snapshot' && abSnapshot ? abSnapshot.config : currentConfig;
   const sw = getSwitchById(activeConfig.switch.id);
+  const plateSpec = PLATES.find((p) => p.id === activeConfig.plate);
   const profile = useMemo(() => computeAcousticProfile(activeConfig), [activeConfig]);
   const passage = TYPING_PASSAGES[passageIdx];
 
@@ -49,7 +60,7 @@ export function SoundTestOverlay() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
       if (e.key === 'Backspace') {
         e.preventDefault();
@@ -77,13 +88,14 @@ export function SoundTestOverlay() {
   const windowEnd = Math.min(passage.text.length, windowStart + 58);
   const visibleSlice = passage.text.slice(windowStart, windowEnd);
 
-  const handleAutoPlay = () => {
-    if (isAutoPlaying) {
+  const handleAutoPlay = (pattern = autoPlayPattern) => {
+    if (isAutoPlaying && pattern === autoPlayPattern) {
       soundEngine.stopAutoPlay();
       keyStateBus.clearAll();
       setIsAutoPlaying(false);
       return;
     }
+    setAutoPlayPattern(pattern);
     setIsAutoPlaying(true);
     soundEngine.startAutoPlay(
       () => useKeyboardStore.getState().getEffectiveConfig(),
@@ -92,55 +104,73 @@ export function SoundTestOverlay() {
       () => {
         keyStateBus.clearAll();
         setIsAutoPlaying(false);
-      }
+      },
+      pattern
     );
   };
 
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between pt-20 pb-5 px-4 sm:px-8">
-      {/* Typer's Guild Editorial Header */}
+    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between pt-[72px] pb-5 px-4 sm:px-8">
+      {/* Apple-Editorial Header */}
       <div className="flex flex-col items-center text-center">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--text-subtle)]">
-          Mechanical Keyboard Sound Test
+        <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--text-subtle)]">
+          Sound Test
         </div>
-        <h1 className="font-display font-extrabold text-3xl sm:text-5xl tracking-tight text-[var(--text)] mt-1">
+        <h1 className="font-display font-bold text-3xl sm:text-[44px] tracking-[-0.03em] text-[var(--text)] mt-0.5 leading-tight">
           {sw.name}
         </h1>
-        <p className="text-[13px] sm:text-[14px] text-[var(--text-muted)] mt-1">
-          {profile.descriptor} · {activeConfig.layout.toUpperCase()} {activeConfig.case.material} · {activeConfig.plate} plate · ~{profile.estimatedPeakHz} Hz
+        <p className="text-[12.5px] sm:text-[13.5px] text-[var(--text-muted)] mt-1">
+          {profile.descriptor} · {activeConfig.layout.toUpperCase()} {activeConfig.case.material} · {plateSpec?.name ?? activeConfig.plate} · ~{(profile.estimatedWeightG / 1000).toFixed(2)} kg
         </p>
 
-        {/* Controls pill strip */}
+        {/* Controls row */}
         <div className="pointer-events-auto mt-3 flex flex-wrap items-center justify-center gap-2">
-          <button
-            id="st-autoplay-btn"
-            type="button"
-            onClick={handleAutoPlay}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[12px] font-semibold shadow-sm hover:opacity-90 transition cursor-pointer"
-          >
-            {isAutoPlaying ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
-            {isAutoPlaying ? 'Stop Demo' : 'Auto-Play Demo'}
-          </button>
+          <div className="inline-flex items-center p-0.5 rounded-full hig-material">
+            <button
+              id="st-autoplay-btn"
+              type="button"
+              onClick={() => handleAutoPlay(autoPlayPattern)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-[12px] font-semibold transition cursor-pointer"
+            >
+              {isAutoPlaying ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
+              {isAutoPlaying ? 'Stop' : 'Auto-Play'}
+            </button>
+            <div className="hidden sm:flex items-center gap-0.5 px-1">
+              {DEMO_PATTERNS.map((pat) => (
+                <button
+                  key={pat.id}
+                  type="button"
+                  onClick={() => handleAutoPlay(pat.id)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer ${
+                    autoPlayPattern === pat.id
+                      ? 'bg-[var(--surface-muted)] text-[var(--text)]'
+                      : 'text-[var(--text-subtle)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {pat.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          {/* A/B Switcher */}
           {!abSnapshot ? (
             <button
               id="st-ab-save-btn"
               type="button"
               onClick={() => captureAbSnapshot()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-panel text-[12px] font-semibold text-[var(--text)] hover:border-[var(--border-strong)] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full hig-material text-[12px] font-medium text-[var(--text)] hover:scale-[1.01] transition cursor-pointer"
             >
-              <GitCompare className="w-3.5 h-3.5" />
+              <GitCompare className="w-3.5 h-3.5 text-[var(--accent)]" />
               Save Snapshot A
             </button>
           ) : (
-            <div className="inline-flex items-center p-0.5 rounded-full glass-panel">
+            <div className="inline-flex items-center p-0.5 rounded-full hig-material">
               <button
                 type="button"
                 onClick={() => setAbActiveSlot('snapshot')}
                 className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition cursor-pointer max-w-[160px] truncate ${
                   abActiveSlot === 'snapshot'
-                    ? 'bg-amber-500 text-white shadow-xs'
+                    ? 'bg-amber-500 text-white'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
@@ -151,7 +181,7 @@ export function SoundTestOverlay() {
                 onClick={() => setAbActiveSlot('current')}
                 className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition cursor-pointer ${
                   abActiveSlot === 'current'
-                    ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-xs'
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
@@ -161,15 +191,14 @@ export function SoundTestOverlay() {
                 type="button"
                 onClick={clearAbSnapshot}
                 title="Clear A/B snapshot"
-                className="px-2 text-[var(--text-subtle)] hover:text-[var(--text)] text-[11px] cursor-pointer"
+                className="px-2 text-[var(--text-subtle)] hover:text-[var(--text)] text-[12px] cursor-pointer"
               >
                 ×
               </button>
             </div>
           )}
 
-          {/* Volume */}
-          <div className="glass-panel rounded-full px-3 py-1.5 flex items-center gap-2">
+          <div className="hig-material rounded-full px-3 py-1.5 flex items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -195,7 +224,7 @@ export function SoundTestOverlay() {
                   soundEngine.setMuted(false);
                 }
               }}
-              className="keeb-slider w-16"
+              className="hig-slider w-16"
             />
           </div>
         </div>
@@ -208,10 +237,9 @@ export function SoundTestOverlay() {
         )}
       </div>
 
-      {/* Bottom Minimalist Typing Prompt & Acoustic Signature */}
-      <div className="pointer-events-auto mx-auto w-full max-w-[760px] glass-panel rounded-3xl px-5 py-4 shadow-xl space-y-3">
-        {/* Typing text line */}
-        <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+      {/* Bottom Floating Glass Typing & Acoustics Card */}
+      <div className="pointer-events-auto mx-auto w-full max-w-[780px] hig-material rounded-[26px] px-5 py-4 space-y-3">
+        <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--text-muted)]">
           <div className="flex items-center gap-2">
             <select
               value={passageIdx}
@@ -256,7 +284,7 @@ export function SoundTestOverlay() {
                 key={absIdx}
                 className={
                   isCurrent
-                    ? 'border-l-2 border-[var(--text)] text-[var(--text)] pl-[1px]'
+                    ? 'border-l-2 border-[var(--accent)] text-[var(--text)] pl-[1px]'
                     : isTyped
                       ? isCorrect
                         ? 'text-[var(--text)]'
@@ -270,9 +298,9 @@ export function SoundTestOverlay() {
           })}
         </div>
 
-        {/* Acoustic Signature Meters + Live Spectrum */}
-        <div className="pt-2 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="grid grid-cols-5 gap-2.5 flex-1">
+        {/* Signature Bars + Waveform */}
+        <div className="pt-2.5 border-t hig-divider flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="grid grid-cols-5 gap-3 flex-1">
             {(
               [
                 ['Thock', profile.scores.thock],
@@ -283,11 +311,11 @@ export function SoundTestOverlay() {
               ] as const
             ).map(([label, val]) => (
               <div key={label} className="space-y-1">
-                <div className="flex items-center justify-between text-[10px] font-semibold">
-                  <span className="text-[var(--text-muted)]">{label}</span>
+                <div className="flex items-center justify-between text-[10px] font-medium">
+                  <span className="text-[var(--text-subtle)]">{label}</span>
                   <span className="font-mono-keeb text-[var(--text)]">{val}</span>
                 </div>
-                <div className="h-1.5 rounded-full bg-[var(--border)] overflow-hidden">
+                <div className="h-[5px] rounded-full bg-[var(--surface-muted)] overflow-hidden">
                   <div
                     className="h-full rounded-full bg-[var(--text)] transition-all duration-300"
                     style={{ width: `${val}%` }}
@@ -297,10 +325,18 @@ export function SoundTestOverlay() {
             ))}
           </div>
 
-          <div className="hidden sm:flex items-center border-l border-[var(--border)] pl-3">
-            <SpectrumBars bars={14} height={24} className="text-[var(--text)]" />
+          <div className="hidden sm:flex items-center border-l hig-divider pl-3.5">
+            <SpectrumBars bars={16} height={26} mode="wave" className="text-[var(--accent)]" />
           </div>
         </div>
+
+        {/* Acoustic Insight line */}
+        {profile.insights.length > 0 && (
+          <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] pt-0.5 truncate">
+            <Sparkles className="w-3 h-3 text-[var(--accent)] shrink-0" />
+            <span className="truncate">{profile.insights[0]}</span>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -19,7 +19,9 @@ export type SwitchType = 'Linear' | 'Tactile' | 'Clicky' | 'Silent';
 
 export type SwitchId =
   | 'alpaca'
+  | 'milky-yellow'
   | 'black-ink'
+  | 'mx-black'
   | 'nk-cream'
   | 'oil-king'
   | 'boba-u4t'
@@ -34,11 +36,16 @@ export type StabilizerMod = 'stock' | 'lubed' | 'holee';
 export type KeycapProfile = 'cherry' | 'oem' | 'sa' | 'xda';
 export type KeycapMaterial = 'pbt' | 'abs';
 export type LegendStyle = 'standard' | 'minimal' | 'blank';
+export type OsLegendMode = 'mac' | 'win';
 export type ArtisanId = 'none' | 'resin-koi' | 'brass-paw' | 'titanium-geo' | 'obsidian-peak';
 
-export type DeskmatMaterial = 'wood-desk' | 'cloth' | 'felt' | 'glass';
+export type DeskmatMaterial = 'none' | 'wood-desk' | 'cloth' | 'felt' | 'glass';
 
 export type RgbMode = 'off' | 'static' | 'breathing' | 'rainbow' | 'reactive';
+
+export type CameraPreset = 'studio' | 'top' | 'side' | 'closeup' | 'bottom';
+
+export type AutoPlayPattern = 'cadence' | 'fast' | 'stabs' | 'slow';
 
 export type KeyZone = 'alpha' | 'modifier' | 'accent' | 'space';
 
@@ -110,6 +117,7 @@ export interface KeyboardConfig {
       legend: string;
     };
     legendStyle: LegendStyle;
+    osLegends: OsLegendMode;
     artisan: ArtisanId;
     perKeyColors: Record<string, string>;
   };
@@ -187,4 +195,6 @@ export interface AcousticProfile {
   };
   descriptor: string;
   estimatedPeakHz: number;
+  estimatedWeightG: number;
+  insights: string[];
 }

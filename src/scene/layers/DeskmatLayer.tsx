@@ -14,12 +14,12 @@ export function DeskmatLayer({ config, totalWidth, totalDepth }: DeskmatLayerPro
   const matSpec =
     DESKMAT_MATERIALS.find((m) => m.id === config.deskmat.material) ?? DESKMAT_MATERIALS[0];
 
-  const matW = totalWidth + 7.5;
-  const matD = totalDepth + 5.2;
+  const matW = totalWidth + 7.2;
+  const matD = totalDepth + 5.0;
 
-  const geom = useMemo(() => getRoundedSlabGeometry(matW, matD, 0.09, 0.45), [matW, matD]);
+  const geom = useMemo(() => getRoundedSlabGeometry(matW, matD, 0.08, 0.5), [matW, matD]);
   const borderGeom = useMemo(
-    () => getRoundedSlabGeometry(matW + 0.08, matD + 0.08, 0.06, 0.48),
+    () => getRoundedSlabGeometry(matW + 0.07, matD + 0.07, 0.055, 0.53),
     [matW, matD]
   );
 
@@ -33,11 +33,16 @@ export function DeskmatLayer({ config, totalWidth, totalDepth }: DeskmatLayerPro
     return null;
   }, [config.deskmat.material, config.deskmat.color]);
 
+  // Seamless pure Floating Studio — zero rectangular border around keyboard area!
+  if (config.deskmat.material === 'none') {
+    return null;
+  }
+
   const isGlass = config.deskmat.material === 'glass';
   const isStitched = config.deskmat.material === 'cloth' || config.deskmat.material === 'felt';
 
   return (
-    <group position={[0, -0.82, 0]}>
+    <group position={[0, -0.78, 0]}>
       <mesh geometry={geom} receiveShadow position={[0, 0, 0]}>
         <meshStandardMaterial
           map={texture ?? undefined}
@@ -45,14 +50,14 @@ export function DeskmatLayer({ config, totalWidth, totalDepth }: DeskmatLayerPro
           roughness={matSpec.roughness}
           metalness={matSpec.metalness}
           transparent={isGlass}
-          opacity={isGlass ? 0.56 : 1}
+          opacity={isGlass ? 0.52 : 1}
         />
       </mesh>
       {isStitched && (
-        <mesh geometry={borderGeom} receiveShadow position={[0, -0.02, 0]}>
+        <mesh geometry={borderGeom} receiveShadow position={[0, -0.018, 0]}>
           <meshStandardMaterial
             color={config.deskmat.color}
-            roughness={0.95}
+            roughness={0.96}
             metalness={0}
           />
         </mesh>

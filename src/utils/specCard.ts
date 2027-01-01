@@ -1,5 +1,5 @@
 import { computeAcousticProfile } from '../audio/acousticProfile';
-import { getSwitchById } from '../data/catalog';
+import { getSwitchById, PLATES } from '../data/catalog';
 import { getLayoutGeometry } from '../data/layouts';
 import { KeyboardConfig } from '../types/keyboard';
 
@@ -12,58 +12,61 @@ export function renderSpecCardDataUrl(config: KeyboardConfig): string {
   const ctx = canvas.getContext('2d')!;
 
   const sw = getSwitchById(config.switch.id);
+  const plateSpec = PLATES.find((p) => p.id === config.plate);
   const profile = computeAcousticProfile(config);
   const layout = getLayoutGeometry(config.layout, config.hasKnob);
 
-  // Studio background
+  // Clean Apple Studio background
   ctx.fillStyle = '#F5F5F7';
   ctx.fillRect(0, 0, W, H);
 
-  // Soft outer frame
   ctx.fillStyle = '#FFFFFF';
   roundRect(ctx, 40, 40, W - 80, H - 80, 28);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(17,24,39,0.08)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Header eyebrow
-  ctx.fillStyle = '#6B7280';
-  ctx.font = '600 15px "Inter", sans-serif';
-  ctx.fillText('KEEBSIM · CUSTOM MECHANICAL BUILD SPEC', 88, 108);
+  const sf = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Inter", sans-serif';
 
-  // Title
-  ctx.fillStyle = '#111827';
-  ctx.font = '800 50px "Plus Jakarta Sans", "Inter", sans-serif';
-  ctx.fillText(config.name || 'Custom Keyboard', 88, 168);
+  ctx.fillStyle = '#86868B';
+  ctx.font = `600 13px ${sf}`;
+  ctx.fillText('KEEBSIM · BUILD SPECIFICATION', 88, 102);
 
-  // Acoustic descriptor pill
-  ctx.fillStyle = '#111827';
-  roundRect(ctx, 88, 194, 210, 38, 19);
+  ctx.fillStyle = '#1D1D1F';
+  ctx.font = `700 46px ${sf}`;
+  ctx.fillText(config.name || 'Custom Keyboard', 88, 158);
+
+  // Apple Blue descriptor pill
+  ctx.fillStyle = '#0071E3';
+  roundRect(ctx, 88, 184, 210, 36, 18);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '600 16px "Inter", sans-serif';
+  ctx.font = `600 15px ${sf}`;
   ctx.textAlign = 'center';
-  ctx.fillText(profile.descriptor, 193, 219);
+  ctx.fillText(profile.descriptor, 193, 207);
   ctx.textAlign = 'left';
 
-  // Peak Hz caption
-  ctx.fillStyle = '#6B7280';
-  ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText(`~${profile.estimatedPeakHz} Hz peak · ${config.layout.toUpperCase()} ANSI`, 316, 219);
+  ctx.fillStyle = '#515154';
+  ctx.font = '500 15px "SF Mono", "JetBrains Mono", monospace';
+  ctx.fillText(
+    `~${profile.estimatedPeakHz} Hz · ${(profile.estimatedWeightG / 1000).toFixed(2)} kg · ${config.layout.toUpperCase()} ANSI`,
+    316,
+    207
+  );
 
-  // Mini top-down keyboard colorway preview
+  // Top-down colorway preview
   const kbX = 88;
-  const kbY = 268;
+  const kbY = 258;
   const maxKbW = 540;
   const u = Math.min(28, maxKbW / (layout.totalWidth + 1.2));
   const kbW = (layout.totalWidth + 0.8) * u;
   const kbH = (layout.totalDepth + 0.8) * u;
 
   ctx.fillStyle = config.case.color;
-  roundRect(ctx, kbX, kbY, kbW, kbH, 12);
+  roundRect(ctx, kbX, kbY, kbW, kbH, 14);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+  ctx.strokeStyle = 'rgba(0,0,0,0.12)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
@@ -85,16 +88,16 @@ export function renderSpecCardDataUrl(config: KeyboardConfig): string {
       kbY + (k.y + 0.4) * u + 1,
       k.width * u - 2,
       k.height * u - 2,
-      3
+      3.5
     );
     ctx.fill();
   }
 
-  // Acoustic signature bars on right
+  // Acoustic Signature meters
   const sx = 688;
-  const sy = 104;
-  ctx.fillStyle = '#6B7280';
-  ctx.font = '600 13px "Inter", sans-serif';
+  const sy = 102;
+  ctx.fillStyle = '#86868B';
+  ctx.font = `600 12px ${sf}`;
   ctx.fillText('ACOUSTIC SIGNATURE', sx, sy);
 
   const metrics: Array<[string, number]> = [
@@ -105,28 +108,27 @@ export function renderSpecCardDataUrl(config: KeyboardConfig): string {
     ['Quiet', profile.scores.quiet],
   ];
   metrics.forEach(([label, val], idx) => {
-    const my = sy + 28 + idx * 34;
-    ctx.fillStyle = '#374151';
-    ctx.font = '600 15px "Inter", sans-serif';
-    ctx.fillText(label, sx, my + 12);
+    const my = sy + 26 + idx * 32;
+    ctx.fillStyle = '#1D1D1F';
+    ctx.font = `500 14px ${sf}`;
+    ctx.fillText(label, sx, my + 11);
 
-    const barX = sx + 82;
-    const barW = 290;
-    ctx.fillStyle = '#E5E7EB';
-    roundRect(ctx, barX, my + 1, barW, 12, 6);
+    const barX = sx + 78;
+    const barW = 294;
+    ctx.fillStyle = '#E5E5EA';
+    roundRect(ctx, barX, my + 2, barW, 8, 4);
     ctx.fill();
-    ctx.fillStyle = '#111827';
-    roundRect(ctx, barX, my + 1, Math.max(12, (barW * val) / 100), 12, 6);
+    ctx.fillStyle = '#1D1D1F';
+    roundRect(ctx, barX, my + 2, Math.max(8, (barW * val) / 100), 8, 4);
     ctx.fill();
 
-    ctx.fillStyle = '#6B7280';
-    ctx.font = '500 14px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#515154';
+    ctx.font = '500 13px "SF Mono", "JetBrains Mono", monospace';
     ctx.textAlign = 'right';
-    ctx.fillText(String(val), sx + 422, my + 12);
+    ctx.fillText(String(val), sx + 422, my + 11);
     ctx.textAlign = 'left';
   });
 
-  // Specs grid
   const modsList = [
     config.mods.caseFoam !== 'none' ? `${config.mods.caseFoam.toUpperCase()} foam` : null,
     config.mods.plateFoam ? 'Plate foam' : null,
@@ -137,33 +139,38 @@ export function renderSpecCardDataUrl(config: KeyboardConfig): string {
 
   const rows: Array<[string, string]> = [
     ['Case & Mount', `${capitalize(config.case.material)} · ${capitalize(config.case.mount)}`],
-    ['Plate', capitalize(config.plate)],
+    ['Plate', plateSpec?.name ?? capitalize(config.plate)],
     ['Switches', `${sw.shortName}${config.switch.lubed ? ' · Lubed' : ''}${config.switch.filmed ? ' · Filmed' : ''}`],
     ['Stabilizers', capitalize(config.stabilizers)],
     ['Mods', modsList.length ? modsList.join(', ') : 'Stock (no foam)'],
-    ['Keycaps', `${config.keycaps.profile.toUpperCase()} ${config.keycaps.material.toUpperCase()} · ${config.keycaps.legendStyle}`],
+    ['Keycaps', `${config.keycaps.profile.toUpperCase()} ${config.keycaps.material.toUpperCase()} · ${config.keycaps.osLegends.toUpperCase()}`],
   ];
 
-  const ryStart = 324;
+  const ryStart = 318;
   rows.forEach(([k, v], i) => {
     const y = ryStart + i * 38;
-    ctx.fillStyle = '#8C95A3';
-    ctx.font = '500 14px "Inter", sans-serif';
+    ctx.fillStyle = '#86868B';
+    ctx.font = `500 13.5px ${sf}`;
     ctx.fillText(k, sx, y);
-    ctx.fillStyle = '#111827';
-    ctx.font = '600 16px "Inter", sans-serif';
-    ctx.fillText(v, sx + 128, y);
-    ctx.strokeStyle = 'rgba(17,24,39,0.06)';
+    ctx.fillStyle = '#1D1D1F';
+    ctx.font = `600 15px ${sf}`;
+    ctx.fillText(v, sx + 124, y);
+    ctx.strokeStyle = 'rgba(0,0,0,0.06)';
     ctx.beginPath();
     ctx.moveTo(sx, y + 12);
     ctx.lineTo(sx + 422, y + 12);
     ctx.stroke();
   });
 
-  // Footer
-  ctx.fillStyle = '#9CA3AF';
-  ctx.font = '500 13px "Inter", sans-serif';
-  ctx.fillText('Built with KeebSim · 3D Mechanical Keyboard Mod Simulator', 88, H - 68);
+  if (profile.insights[0]) {
+    ctx.fillStyle = '#515154';
+    ctx.font = `500 13.5px ${sf}`;
+    ctx.fillText(`• ${profile.insights[0]}`, 88, H - 96);
+  }
+
+  ctx.fillStyle = '#86868B';
+  ctx.font = `500 12.5px ${sf}`;
+  ctx.fillText('Designed with KeebSim · 3D Mechanical Keyboard Mod Simulator', 88, H - 64);
 
   return canvas.toDataURL('image/png');
 }

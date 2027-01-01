@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { soundEngine } from '../../audio/soundEngine';
+import { useKeyboardStore } from '../../store/useKeyboardStore';
 import { ArtisanId, KeyboardConfig, KeyDef } from '../../types/keyboard';
 import { keyStateBus } from '../../utils/keyStateBus';
 import { getKeycapBodyGeometry, getKeycapTopPlaneGeometry, UNIT } from '../geometries';
@@ -15,7 +16,9 @@ interface KeycapsLayerProps {
   config: KeyboardConfig;
   offset: number;
   paintMode: boolean;
+  paintTool: 'brush' | 'eraser';
   onPaintKey: (code: string) => void;
+  onEraseKey: (code: string) => void;
 }
 
 function getKeyBaseColor(key: KeyDef, config: KeyboardConfig): string {
@@ -33,7 +36,7 @@ function contrastLegend(hex: string, preferred: string): string {
   const p = new THREE.Color(preferred);
   const plum = 0.299 * p.r + 0.587 * p.g + 0.114 * p.b;
   if (Math.abs(lum - plum) < 0.28) {
-    return lum > 0.52 ? '#1E242B' : '#F4F4F0';
+    return lum > 0.52 ? '#1D1D1F' : '#F5F5F2';
   }
   return preferred;
 }
@@ -42,7 +45,6 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
   if (id === 'resin-koi') {
     return (
       <group position={[0, 0.24, 0]}>
-        {/* Clear domed resin block */}
         <mesh castShadow receiveShadow position={[0, 0.14, 0]}>
           <boxGeometry args={[0.84, 0.52, 0.84]} />
           <meshPhysicalMaterial
@@ -54,7 +56,6 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
             clearcoat={1}
           />
         </mesh>
-        {/* Floating coral koi sculpt inside */}
         <mesh position={[-0.08, 0.14, 0.04]} rotation={[0.2, 0.6, 0]}>
           <capsuleGeometry args={[0.09, 0.28, 6, 12]} />
           <meshStandardMaterial color="#EE6C4D" roughness={0.35} />
@@ -73,7 +74,6 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
           <boxGeometry args={[0.82, 0.44, 0.82]} />
           <meshStandardMaterial color="#C8A252" metalness={0.92} roughness={0.22} />
         </mesh>
-        {/* Paw pads */}
         <mesh position={[0, 0.46, 0.1]}>
           <sphereGeometry args={[0.14, 14, 10]} />
           <meshStandardMaterial color="#E6B2B8" roughness={0.35} />
@@ -106,7 +106,6 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
       </group>
     );
   }
-  // obsidian-peak
   return (
     <group position={[0, 0.02, 0]}>
       <mesh castShadow receiveShadow position={[0, 0.18, 0]}>
@@ -131,33 +130,51 @@ interface SingleKeycapProps {
   z: number;
   config: KeyboardConfig;
   paintMode: boolean;
+  paintTool: 'brush' | 'eraser';
   onPaintKey: (code: string) => void;
+  onEraseKey: (code: string) => void;
 }
 
-function SingleKeycap({ keyDef, x, z, config, paintMode, onPaintKey }: SingleKeycapProps) {
+function SingleKeycap({
+  keyDef,
+  x,
+  z,
+  config,
+  paintMode,
+  paintTool,
+  onPaintKey,
+  onEraseKey,
+}: SingleKeycapProps) {
   const ref = useRef<THREE.Group>(null);
   const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
 
   const isArtisan = keyDef.code === 'Escape' && config.keycaps.artisan !== 'none';
+  const isSpacebar = keyDef.code === 'Space';
+  const hasHomingBar = keyDef.code === 'KeyF' || keyDef.code === 'KeyJ' || keyDef.code === 'Numpad5';
+
   const baseColor = getKeyBaseColor(keyDef, config);
   const legendColor = contrastLegend(baseColor, config.keycaps.colors.legend);
 
   const bodyGeom = useMemo(
-    () => getKeycapBodyGeometry(config.keycaps.profile, keyDef.width, keyDef.height, keyDef.row),
-    [config.keycaps.profile, keyDef.width, keyDef.height, keyDef.row]
+    () => getKeycapBodyGeometry(config.keycaps.profile, keyDef.width, keyDef.height, keyDef.row, isSpacebar),
+    [config.keycaps.profile, keyDef.width, keyDef.height, keyDef.row, isSpacebar]
   );
 
   const topGeom = useMemo(
-    () => getKeycapTopPlaneGeometry(config.keycaps.profile, keyDef.width, keyDef.height, keyDef.row),
-    [config.keycaps.profile, keyDef.width, keyDef.height, keyDef.row]
+    () => getKeycapTopPlaneGeometry(config.keycaps.profile, keyDef.width, keyDef.height, keyDef.row, isSpacebar),
+    [config.keycaps.profile, keyDef.width, keyDef.height, keyDef.row, isSpacebar]
   );
+
+  const topH = (bodyGeom.userData.topHeight as number) ?? 0.44;
 
   const legendTex = useMemo(() => {
     if (isArtisan) return null;
     return getKeycapLegendTexture(
+      keyDef.code,
       keyDef.label,
       keyDef.subLabel,
       config.keycaps.legendStyle,
+      config.keycaps.osLegends,
       baseColor,
       legendColor,
       keyDef.width,
@@ -165,9 +182,11 @@ function SingleKeycap({ keyDef, x, z, config, paintMode, onPaintKey }: SingleKey
     );
   }, [
     isArtisan,
+    keyDef.code,
     keyDef.label,
     keyDef.subLabel,
     config.keycaps.legendStyle,
+    config.keycaps.osLegends,
     baseColor,
     legendColor,
     keyDef.width,
@@ -180,39 +199,52 @@ function SingleKeycap({ keyDef, x, z, config, paintMode, onPaintKey }: SingleKey
   useFrame((_, delta) => {
     if (!ref.current) return;
     const isPressed = keyStateBus.pressed.has(keyDef.code);
-    const targetY = isPressed ? -0.2 : 0;
+    const targetY = isPressed ? -0.19 : 0;
     const speed = isPressed ? 36 : 22;
     const k = 1 - Math.exp(-speed * Math.min(delta, 0.05));
     ref.current.position.y = THREE.MathUtils.lerp(ref.current.position.y, targetY, k);
   });
 
+  const applyPaint = () => {
+    if (paintTool === 'eraser') {
+      onEraseKey(keyDef.code);
+    } else {
+      onPaintKey(keyDef.code);
+    }
+    soundEngine.playKnobDetent();
+  };
+
+  // Drag-safe orbit vs click-to-type!
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     pointerDownPos.current = { x: e.clientX, y: e.clientY };
     if (paintMode) {
       e.stopPropagation();
-      onPaintKey(keyDef.code);
-      soundEngine.playKnobDetent();
-      return;
+      applyPaint();
     }
-    e.stopPropagation();
-    keyStateBus.press(keyDef.code);
-    soundEngine.playKeyDown(keyDef, config);
+  };
+
+  const handlePointerEnter = (e: ThreeEvent<PointerEvent>) => {
+    if (paintMode && e.buttons === 1) {
+      e.stopPropagation();
+      applyPaint();
+    }
   };
 
   const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
     if (paintMode) return;
+    const start = pointerDownPos.current;
+    pointerDownPos.current = null;
+    if (!start) return;
+    const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+    if (dist > 6) return; // User was orbiting camera, do not trigger key!
+
     e.stopPropagation();
-    if (keyStateBus.pressed.has(keyDef.code)) {
+    keyStateBus.press(keyDef.code);
+    soundEngine.playKeyDown(keyDef, config);
+    window.setTimeout(() => {
       keyStateBus.release(keyDef.code);
       soundEngine.playKeyUp(keyDef, config);
-    }
-    pointerDownPos.current = null;
-  };
-
-  const handlePointerLeave = () => {
-    if (!paintMode && keyStateBus.pressed.has(keyDef.code)) {
-      keyStateBus.release(keyDef.code);
-    }
+    }, 85);
   };
 
   return (
@@ -220,8 +252,8 @@ function SingleKeycap({ keyDef, x, z, config, paintMode, onPaintKey }: SingleKey
       <group
         ref={ref}
         onPointerDown={handlePointerDown}
+        onPointerEnter={handlePointerEnter}
         onPointerUp={handlePointerUp}
-        onPointerLeave={handlePointerLeave}
       >
         {isArtisan ? (
           <ArtisanEscSculpt id={config.keycaps.artisan} />
@@ -243,6 +275,13 @@ function SingleKeycap({ keyDef, x, z, config, paintMode, onPaintKey }: SingleKey
                 />
               </mesh>
             )}
+            {/* Physical 3D tactile homing bars on F, J, and Numpad 5 */}
+            {hasHomingBar && (
+              <mesh position={[0, topH + 0.008, 0.2]} castShadow>
+                <boxGeometry args={[0.24, 0.022, 0.036]} />
+                <meshStandardMaterial color={baseColor} roughness={0.48} />
+              </mesh>
+            )}
           </>
         )}
       </group>
@@ -253,6 +292,10 @@ function SingleKeycap({ keyDef, x, z, config, paintMode, onPaintKey }: SingleKey
 function RotaryKnob({ pos, color }: { pos: { x: number; y: number }; color: string }) {
   const ref = useRef<THREE.Group>(null);
   const currentRot = useRef(0);
+  const volume = useKeyboardStore((s) => s.volume);
+  const setVolume = useKeyboardStore((s) => s.setVolume);
+  const toggleMuted = useKeyboardStore((s) => s.toggleMuted);
+  const muted = useKeyboardStore((s) => s.muted);
 
   useFrame((_, delta) => {
     if (!ref.current) return;
@@ -263,19 +306,44 @@ function RotaryKnob({ pos, color }: { pos: { x: number; y: number }; color: stri
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    keyStateBus.pulseKnob(Math.PI / 4);
+    keyStateBus.pulseKnob(Math.PI / 6);
+    toggleMuted();
+    soundEngine.setMuted(!muted);
     soundEngine.playKnobDetent();
   };
 
+  const handleWheel = (e: ThreeEvent<WheelEvent>) => {
+    e.stopPropagation();
+    const delta = e.deltaY < 0 ? 0.05 : -0.05;
+    const next = Math.max(0, Math.min(1, volume + delta));
+    setVolume(next);
+    soundEngine.setVolume(next);
+    keyStateBus.pulseKnob(delta > 0 ? Math.PI / 10 : -Math.PI / 10);
+    soundEngine.playKnobDetent();
+  };
+
+  const flutes = useMemo(() => Array.from({ length: 16 }).map((_, i) => (i / 16) * Math.PI * 2), []);
+
   return (
-    <group position={[pos.x, 0.06, pos.y]} ref={ref} onClick={handleClick}>
+    <group position={[pos.x, 0.06, pos.y]} ref={ref} onClick={handleClick} onWheel={handleWheel}>
       <mesh castShadow receiveShadow position={[0, 0.22, 0]}>
-        <cylinderGeometry args={[0.37, 0.39, 0.44, 24]} />
-        <meshStandardMaterial color={color} metalness={0.86} roughness={0.28} />
+        <cylinderGeometry args={[0.365, 0.385, 0.44, 28]} />
+        <meshStandardMaterial color={color} metalness={0.88} roughness={0.26} />
       </mesh>
-      <mesh position={[0, 0.45, 0.22]}>
-        <boxGeometry args={[0.04, 0.03, 0.16]} />
-        <meshStandardMaterial color="#FFFFFF" roughness={0.3} />
+      {/* Fluted knurling ridges */}
+      {flutes.map((ang, i) => (
+        <mesh
+          key={i}
+          position={[Math.cos(ang) * 0.37, 0.22, Math.sin(ang) * 0.37]}
+          rotation={[0, -ang, 0]}
+        >
+          <boxGeometry args={[0.025, 0.4, 0.04]} />
+          <meshStandardMaterial color={color} metalness={0.92} roughness={0.2} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.45, 0.2]}>
+        <boxGeometry args={[0.045, 0.028, 0.16]} />
+        <meshStandardMaterial color="#FFFFFF" roughness={0.28} />
       </mesh>
     </group>
   );
@@ -289,7 +357,9 @@ export function KeycapsLayer({
   config,
   offset,
   paintMode,
+  paintTool,
   onPaintKey,
+  onEraseKey,
 }: KeycapsLayerProps) {
   const groupRef = useRef<THREE.Group>(null);
   const cx = totalWidth / 2;
@@ -313,7 +383,9 @@ export function KeycapsLayer({
           z={(keyDef.y + keyDef.height / 2 - cz) * UNIT}
           config={config}
           paintMode={paintMode}
+          paintTool={paintTool}
           onPaintKey={onPaintKey}
+          onEraseKey={onEraseKey}
         />
       ))}
       {knobPos && <RotaryKnob pos={knobPos} color={knobColor} />}

@@ -1,6 +1,6 @@
 import { getSwitchById } from '../data/catalog';
 import { getLayoutGeometry } from '../data/layouts';
-import { KeyboardConfig, KeyDef } from '../types/keyboard';
+import { AutoPlayPattern, KeyboardConfig, KeyDef } from '../types/keyboard';
 import { computeAcousticProfile } from './acousticProfile';
 
 interface SpriteManifestEntry {
@@ -25,10 +25,12 @@ class SoundEngine {
   private compressor: DynamicsCompressorNode | null = null;
   private analyser: AnalyserNode | null = null;
   private convolver: ConvolverNode | null = null;
+  private reverbReturn: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
 
   private manifest: SpriteManifest | null = null;
   private manifestPromise: Promise<SpriteManifest | null> | null = null;
+  private rawBuffers = new Map<string, ArrayBuffer>();
   private buffers = new Map<string, AudioBuffer>();
   private loadingPacks = new Set<string>();
   private lastIrKey = '';
@@ -40,7 +42,9 @@ class SoundEngine {
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
 
@@ -58,7 +62,12 @@ class SoundEngine {
       this.analyser.fftSize = 128;
       this.analyser.smoothingTimeConstant = 0.72;
 
+      // Single permanent convolver return bus (eliminates per-keystroke leak!)
       this.convolver = this.ctx.createConvolver();
+      this.reverbReturn = this.ctx.createGain();
+      this.reverbReturn.gain.value = 1.0;
+      this.convolver.connect(this.reverbReturn);
+      this.reverbReturn.connect(this.masterGain);
 
       this.masterGain.connect(this.compressor);
       this.compressor.connect(this.analyser);
@@ -66,11 +75,29 @@ class SoundEngine {
 
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
       void this.ensureManifest();
+
+      // Decode any raw buffers prefetched before first user gesture
+      this.rawBuffers.forEach((ab, packId) => {
+        if (!this.buffers.has(packId)) {
+          void this.decodeRawPack(packId, ab);
+        }
+      });
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  private async decodeRawPack(packId: string, ab: ArrayBuffer) {
+    if (!this.ctx || this.buffers.has(packId)) return;
+    try {
+      const copy = ab.slice(0);
+      const decoded = await this.ctx.decodeAudioData(copy);
+      this.buffers.set(packId, decoded);
+    } catch {
+      // procedural fallback remains active
+    }
   }
 
   private createNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -98,7 +125,7 @@ class SoundEngine {
         const env = Math.pow(1 - i / len, 2.7);
         const white = Math.random() * 2 - 1;
         prev = prev * (0.68 - brightHint * 0.25) + white * (0.32 + brightHint * 0.25);
-        out[i] = prev * env * 0.55;
+        out[i] = prev * env * 0.52;
       }
     }
     this.convolver.buffer = ir;
@@ -118,10 +145,15 @@ class SoundEngine {
     return this.manifestPromise;
   }
 
+  /**
+   * Prefetches MP3 bytes silently without spawning an AudioContext until user gesture.
+   */
   preloadPack(packId: string) {
     if (this.buffers.has(packId) || this.loadingPacks.has(packId)) return;
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (this.rawBuffers.has(packId) && this.ctx) {
+      void this.decodeRawPack(packId, this.rawBuffers.get(packId)!);
+      return;
+    }
     this.loadingPacks.add(packId);
     void this.ensureManifest().then(async (manifest) => {
       try {
@@ -130,8 +162,10 @@ class SoundEngine {
         const res = await fetch(entry.file);
         if (!res.ok) return;
         const ab = await res.arrayBuffer();
-        const decoded = await ctx.decodeAudioData(ab);
-        this.buffers.set(packId, decoded);
+        this.rawBuffers.set(packId, ab);
+        if (this.ctx) {
+          await this.decodeRawPack(packId, ab);
+        }
       } catch {
         // fallback synth remains active
       } finally {
@@ -160,6 +194,12 @@ class SoundEngine {
     return true;
   }
 
+  getTimeDomainData(target: Uint8Array<ArrayBuffer>): boolean {
+    if (!this.analyser) return false;
+    this.analyser.getByteTimeDomainData(target);
+    return true;
+  }
+
   private pickSlice(packId: string, code: string, isDown: boolean): [number, number] | null {
     const entry = this.manifest?.[packId];
     if (!entry) return null;
@@ -177,7 +217,16 @@ class SoundEngine {
   private panFromKey(keyDef: KeyDef | undefined, totalWidth: number): number {
     if (!keyDef || totalWidth <= 0) return 0;
     const cx = keyDef.x + keyDef.width / 2;
-    return Math.max(-0.42, Math.min(0.42, ((cx / totalWidth) - 0.5) * 0.8));
+    return Math.max(-0.42, Math.min(0.42, (cx / totalWidth - 0.5) * 0.8));
+  }
+
+  private rowPitchFromKey(keyDef: KeyDef | undefined): number {
+    if (!keyDef) return 1;
+    if (keyDef.code === 'Space') return 0.83;
+    if (keyDef.hasStabilizer) return 0.93;
+    if (keyDef.row === 0) return 1.03;
+    if (keyDef.row >= 4) return 0.97;
+    return 1.0;
   }
 
   playKeyDown(keyDef: KeyDef | undefined, config: KeyboardConfig) {
@@ -203,6 +252,45 @@ class SoundEngine {
     gain.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 0.025);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
+  }
+
+  /**
+   * Quick audition trigger for inspector buttons ("Test Tap", "Test Spacebar", "Test Chord").
+   */
+  playQuickTest(
+    kind: 'alpha' | 'space' | 'chord',
+    config: KeyboardConfig,
+    onPress?: (code: string) => void,
+    onRelease?: (code: string) => void
+  ) {
+    const layout = getLayoutGeometry(config.layout, config.hasKnob);
+    const tap = (code: string, delayMs: number, holdMs = 70) => {
+      window.setTimeout(() => {
+        const kd = layout.keys.find((k) => k.code === code) ?? layout.keys[0];
+        onPress?.(code);
+        this.playKeyDown(kd, config);
+      }, delayMs);
+      window.setTimeout(() => {
+        const kd = layout.keys.find((k) => k.code === code) ?? layout.keys[0];
+        onRelease?.(code);
+        this.playKeyUp(kd, config);
+      }, delayMs + holdMs);
+    };
+    if (kind === 'space') {
+      tap('Space', 0, 95);
+      tap('Space', 220, 90);
+    } else if (kind === 'chord') {
+      tap('KeyA', 0, 62);
+      tap('KeyS', 110, 62);
+      tap('KeyD', 220, 62);
+      tap('Space', 340, 88);
+    } else {
+      tap('KeyJ', 0, 65);
+    }
   }
 
   private triggerStroke(keyDef: KeyDef | undefined, config: KeyboardConfig, isDown: boolean) {
@@ -221,7 +309,6 @@ class SoundEngine {
 
     const now = ctx.currentTime;
 
-    // Filter chain shared by sample + mechanical layers
     const low = ctx.createBiquadFilter();
     low.type = 'lowshelf';
     low.frequency.value = profile.lowFreq;
@@ -255,22 +342,36 @@ class SoundEngine {
     high.connect(lp);
     lp.connect(strokeGain);
 
-    // Dry + Cavity wet mix
+    // Dry bus
     const dryGain = ctx.createGain();
     dryGain.gain.value = 1.0 - profile.cavityWet * 0.35;
     strokeGain.connect(dryGain);
     dryGain.connect(panner);
-
-    const wetGain = ctx.createGain();
-    wetGain.gain.value = profile.cavityWet * (isDown ? 0.85 : 0.3);
-    strokeGain.connect(this.convolver);
-    this.convolver.connect(wetGain);
-    wetGain.connect(panner);
-
     panner.connect(this.masterGain);
 
+    // Leak-free wet send into single shared ConvolverNode!
+    const wetSend = ctx.createGain();
+    wetSend.gain.value = profile.cavityWet * (isDown ? 0.85 : 0.32);
+    strokeGain.connect(wetSend);
+    wetSend.connect(this.convolver);
+
+    const cleanupTimer = window.setTimeout(() => {
+      try {
+        low.disconnect();
+        mid.disconnect();
+        high.disconnect();
+        lp.disconnect();
+        strokeGain.disconnect();
+        dryGain.disconnect();
+        wetSend.disconnect();
+        panner.disconnect();
+      } catch {
+        // already disconnected
+      }
+    }, 360);
+
     const humanPitch = 0.975 + Math.random() * 0.05;
-    const sizePitch = isSpace ? 0.84 : isLargeKey ? 0.93 : 1;
+    const sizePitch = this.rowPitchFromKey(keyDef);
     const rate = profile.pitchMult * humanPitch * sizePitch * (isDown ? 1 : 1.09);
 
     // 1. Base recorded sample (if decoded)
@@ -284,9 +385,12 @@ class SoundEngine {
       g.gain.value = isDown ? 1.15 : 0.82;
       src.connect(g);
       g.connect(low);
+      src.onended = () => {
+        src.disconnect();
+        g.disconnect();
+      };
       src.start(now, slice[0], Math.min(slice[1], Math.max(0.02, buffer.duration - slice[0])));
     } else {
-      // Immediate crisp procedural fallback so first tap always sounds great
       this.synthFallbackBody(ctx, low, now, rate, isDown, isSpace);
     }
 
@@ -302,6 +406,10 @@ class SoundEngine {
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
       osc.connect(g);
       g.connect(low);
+      osc.onended = () => {
+        osc.disconnect();
+        g.disconnect();
+      };
       osc.start(now);
       osc.stop(now + 0.036);
     }
@@ -322,6 +430,11 @@ class SoundEngine {
       ns.connect(bp);
       bp.connect(g);
       g.connect(panner);
+      ns.onended = () => {
+        ns.disconnect();
+        bp.disconnect();
+        g.disconnect();
+      };
       ns.start(now + delay);
       ns.stop(now + delay + 0.02);
     }
@@ -337,6 +450,10 @@ class SoundEngine {
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
       osc.connect(g);
       g.connect(low);
+      osc.onended = () => {
+        osc.disconnect();
+        g.disconnect();
+      };
       osc.start(now);
       osc.stop(now + 0.025);
     }
@@ -351,6 +468,10 @@ class SoundEngine {
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
       osc.connect(g);
       g.connect(panner);
+      osc.onended = () => {
+        osc.disconnect();
+        g.disconnect();
+      };
       osc.start(now);
       osc.stop(now + 0.1);
     }
@@ -373,10 +494,17 @@ class SoundEngine {
         ns.connect(bp);
         bp.connect(g);
         g.connect(panner);
+        ns.onended = () => {
+          ns.disconnect();
+          bp.disconnect();
+          g.disconnect();
+        };
         ns.start(now + dt);
         ns.stop(now + dt + 0.022);
       }
     }
+
+    void cleanupTimer;
   }
 
   private synthFallbackBody(
@@ -397,6 +525,10 @@ class SoundEngine {
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
     osc.connect(g);
     g.connect(dest);
+    osc.onended = () => {
+      osc.disconnect();
+      g.disconnect();
+    };
     osc.start(now);
     osc.stop(now + 0.055);
 
@@ -413,6 +545,11 @@ class SoundEngine {
       ns.connect(bp);
       bp.connect(ng);
       ng.connect(dest);
+      ns.onended = () => {
+        ns.disconnect();
+        bp.disconnect();
+        ng.disconnect();
+      };
       ns.start(now);
       ns.stop(now + 0.032);
     }
@@ -427,34 +564,62 @@ class SoundEngine {
     getConfig: () => KeyboardConfig,
     onPress: (code: string) => void,
     onRelease: (code: string) => void,
-    onDone: () => void
+    onDone: () => void,
+    pattern: AutoPlayPattern = 'cadence'
   ) {
     this.stopAutoPlay();
     void this.ensureContext();
 
-    // Realistic sound test cadence: phrase + triple space + Enter + Backspace + Shift
-    const sequence = [
-      ...'the quick brown fox jumps over the lazy dog'
-        .split('')
-        .map((ch) =>
-          ch === ' ' ? 'Space' : `Key${ch.toUpperCase()}`
-        ),
-      'PAUSE',
-      'Space', 'PAUSE_SHORT', 'Space', 'PAUSE_SHORT', 'Space',
-      'PAUSE_SHORT', 'Enter', 'PAUSE_SHORT', 'Backspace', 'PAUSE_SHORT', 'ShiftLeft',
-      'PAUSE_SHORT',
-      ...'keebsim'.split('').map((ch) => `Key${ch.toUpperCase()}`),
-      'Space',
-      ...'sound'.split('').map((ch) => `Key${ch.toUpperCase()}`),
-      'Space',
-      ...'test'.split('').map((ch) => `Key${ch.toUpperCase()}`),
-      'Enter',
-    ];
+    const makeWord = (w: string) => w.split('').map((ch) => (ch === ' ' ? 'Space' : `Key${ch.toUpperCase()}`));
 
-    let elapsed = 80;
+    let sequence: string[];
+    let baseStepMs: number;
+    let jitterMs: number;
+
+    if (pattern === 'fast') {
+      sequence = [
+        ...makeWord('the quick brown fox jumps over the lazy dog and keeps typing smoothly'),
+        'PAUSE_SHORT',
+        'Space', 'Space', 'Enter',
+        ...makeWord('keebsim sounds incredible'),
+        'Enter',
+      ];
+      baseStepMs = 60;
+      jitterMs = 26;
+    } else if (pattern === 'stabs') {
+      sequence = [
+        'Space', 'PAUSE_SHORT', 'Space', 'PAUSE_SHORT', 'Space',
+        'PAUSE',
+        'Enter', 'PAUSE_SHORT', 'Enter',
+        'PAUSE',
+        'Backspace', 'PAUSE_SHORT', 'Backspace',
+        'PAUSE',
+        'ShiftLeft', 'PAUSE_SHORT', 'ShiftRight',
+      ];
+      baseStepMs = 150;
+      jitterMs = 25;
+    } else if (pattern === 'slow') {
+      sequence = ['KeyA', 'PAUSE_SHORT', 'KeyF', 'PAUSE_SHORT', 'KeyJ', 'PAUSE_SHORT', 'Space', 'PAUSE_SHORT', 'Enter'];
+      baseStepMs = 280;
+      jitterMs = 30;
+    } else {
+      sequence = [
+        ...makeWord('the quick brown fox jumps over the lazy dog'),
+        'PAUSE',
+        'Space', 'PAUSE_SHORT', 'Space', 'PAUSE_SHORT', 'Space',
+        'PAUSE_SHORT', 'Enter', 'PAUSE_SHORT', 'Backspace', 'PAUSE_SHORT', 'ShiftLeft',
+        'PAUSE_SHORT',
+        ...makeWord('keebsim sound test'),
+        'Enter',
+      ];
+      baseStepMs = 88;
+      jitterMs = 42;
+    }
+
+    let elapsed = 60;
     for (const step of sequence) {
       if (step === 'PAUSE') {
-        elapsed += 360;
+        elapsed += 340;
         continue;
       }
       if (step === 'PAUSE_SHORT') {
@@ -462,7 +627,7 @@ class SoundEngine {
         continue;
       }
       const code = step;
-      const holdMs = code === 'Space' ? 78 : 52 + Math.random() * 24;
+      const holdMs = code === 'Space' ? 78 : 50 + Math.random() * 22;
       const downTimer = window.setTimeout(() => {
         const cfg = getConfig();
         const layout = getLayoutGeometry(cfg.layout, cfg.hasKnob);
@@ -479,7 +644,7 @@ class SoundEngine {
       }, elapsed + holdMs);
       this.autoPlayTimers.push(downTimer, upTimer);
 
-      elapsed += code === 'Space' ? 145 : code === 'Enter' ? 230 : 88 + Math.random() * 44;
+      elapsed += code === 'Space' ? baseStepMs * 1.6 : code === 'Enter' ? baseStepMs * 2.2 : baseStepMs + Math.random() * jitterMs;
     }
 
     const doneTimer = window.setTimeout(() => {
