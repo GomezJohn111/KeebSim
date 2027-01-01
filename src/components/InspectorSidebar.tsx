@@ -1,9 +1,10 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Box,
   ChevronDown,
   ChevronUp,
   Eraser,
+  EyeOff,
   Keyboard,
   Layers,
   LayoutGrid,
@@ -11,10 +12,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Play,
+  Search,
   Sliders,
   Sparkles,
   Volume2,
   Wrench,
+  X,
 } from 'lucide-react';
 import { computeAcousticProfile } from '../audio/acousticProfile';
 import { soundEngine } from '../audio/soundEngine';
@@ -26,6 +29,7 @@ import {
   CASE_MATERIALS,
   DESKMAT_COLORS,
   DESKMAT_MATERIALS,
+  getSwitchById,
   KEYCAP_COLORWAYS,
   KEYCAP_MATERIALS,
   KEYCAP_PROFILES,
@@ -38,13 +42,14 @@ import {
 } from '../data/catalog';
 import { LAYOUT_OPTIONS } from '../data/layouts';
 import { useKeyboardStore } from '../store/useKeyboardStore';
-import { CustomizerTab, RgbMode, TapeModLayers } from '../types/keyboard';
+import { CustomizerTab, RgbMode, SwitchType, TapeModLayers } from '../types/keyboard';
 import { keyStateBus } from '../utils/keyStateBus';
 import {
   ArtisanIsoSvg,
   CaseIsoSvg,
   DeskmatIsoSvg,
   FoamIsoSvg,
+  ForceCurveSvg,
   KeycapProfileIsoSvg,
   LayoutIsoSvg,
   PlateIsoSvg,
@@ -62,6 +67,21 @@ const TABS: Array<{ id: CustomizerTab; label: string; shortLabel: string; icon: 
   { id: 'keycaps', label: 'Keycaps', shortLabel: 'Caps', icon: Keyboard },
   { id: 'rgb-desk', label: 'Desk', shortLabel: 'Desk', icon: Sparkles },
 ];
+
+const SWITCH_FILTERS: Array<'All' | SwitchType> = ['All', 'Linear', 'Tactile', 'Clicky', 'Silent'];
+const LAYOUT_CAT_FILTERS: Array<'All' | 'Standard' | 'Compact' | 'ErgoSplit'> = [
+  'All',
+  'Standard',
+  'Compact',
+  'ErgoSplit',
+];
+
+const TYPE_DOT: Record<SwitchType, string> = {
+  Linear: '#0071E3',
+  Tactile: '#F97316',
+  Clicky: '#0EA5E9',
+  Silent: '#64748B',
+};
 
 const RGB_MODES: Array<{ id: RgbMode; label: string }> = [
   { id: 'off', label: 'Off' },
@@ -111,11 +131,11 @@ function HigToggle({
 
 function SectionLabel({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between px-1 pb-1.5 pt-1">
-      <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-subtle)]">
+    <div className="flex items-center justify-between gap-2 px-1 pb-1.5 pt-1">
+      <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-subtle)] truncate">
         {children}
       </span>
-      {right}
+      <div className="flex items-center gap-1 shrink-0">{right}</div>
     </div>
   );
 }
@@ -192,9 +212,15 @@ function AuditionButton({
 }
 
 export function InspectorSidebar() {
+  const [switchQuery, setSwitchQuery] = useState('');
+  const [switchTypeFilter, setSwitchTypeFilter] = useState<'All' | SwitchType>('All');
+  const [layoutCatFilter, setLayoutCatFilter] = useState<'All' | 'Standard' | 'Compact' | 'ErgoSplit'>('All');
+
   const uiMode = useKeyboardStore((s) => s.uiMode);
   const activeTab = useKeyboardStore((s) => s.activeTab);
   const config = useKeyboardStore((s) => s.config);
+  const exploded = useKeyboardStore((s) => s.exploded);
+  const hideKeycaps = useKeyboardStore((s) => s.hideKeycaps);
   const paintMode = useKeyboardStore((s) => s.paintMode);
   const paintTool = useKeyboardStore((s) => s.paintTool);
   const paintColor = useKeyboardStore((s) => s.paintColor);
@@ -202,6 +228,7 @@ export function InspectorSidebar() {
   const mobileDrawerOpen = useKeyboardStore((s) => s.mobileDrawerOpen);
 
   const setActiveTab = useKeyboardStore((s) => s.setActiveTab);
+  const setFormFactor = useKeyboardStore((s) => s.setFormFactor);
   const setLayout = useKeyboardStore((s) => s.setLayout);
   const setHasKnob = useKeyboardStore((s) => s.setHasKnob);
   const setCase = useKeyboardStore((s) => s.setCase);
@@ -231,65 +258,262 @@ export function InspectorSidebar() {
   const setUnderglowRgbMode = useKeyboardStore((s) => s.setUnderglowRgbMode);
   const setDeskmatMaterial = useKeyboardStore((s) => s.setDeskmatMaterial);
   const setDeskmat = useKeyboardStore((s) => s.setDeskmat);
+  const toggleExploded = useKeyboardStore((s) => s.toggleExploded);
+  const toggleHideKeycaps = useKeyboardStore((s) => s.toggleHideKeycaps);
   const toggleSidebarCollapsed = useKeyboardStore((s) => s.toggleSidebarCollapsed);
   const setMobileDrawerOpen = useKeyboardStore((s) => s.setMobileDrawerOpen);
 
   const profile = useMemo(() => computeAcousticProfile(config), [config]);
+  const selectedSwitch = useMemo(() => getSwitchById(config.switch.id), [config.switch.id]);
+
+  const formFactorSwitches = useMemo(
+    () => SWITCHES.filter((s) => s.formFactor === config.formFactor),
+    [config.formFactor]
+  );
+
+  const filteredSwitches = useMemo(() => {
+    const q = switchQuery.trim().toLowerCase();
+    return formFactorSwitches.filter((sw) => {
+      if (switchTypeFilter !== 'All' && sw.type !== switchTypeFilter) return false;
+      if (!q) return true;
+      return (
+        sw.name.toLowerCase().includes(q) ||
+        sw.brand.toLowerCase().includes(q) ||
+        sw.soundTag.toLowerCase().includes(q) ||
+        sw.materials.toLowerCase().includes(q)
+      );
+    });
+  }, [formFactorSwitches, switchTypeFilter, switchQuery]);
+
+  const filteredLayouts = useMemo(() => {
+    return LAYOUT_OPTIONS.filter((opt) => {
+      if (layoutCatFilter === 'All') return true;
+      if (layoutCatFilter === 'ErgoSplit') {
+        return opt.category === 'Ergonomic' || opt.category === 'Split';
+      }
+      return opt.category === layoutCatFilter;
+    });
+  }, [layoutCatFilter]);
 
   useEffect(() => {
     if (uiMode !== 'build' || activeTab !== 'switches') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Tab' && !e.shiftKey && document.activeElement?.tagName !== 'INPUT') {
         e.preventDefault();
-        const idx = SWITCHES.findIndex((s) => s.id === config.switch.id);
-        const next = SWITCHES[(idx + 1) % SWITCHES.length];
+        const pool = filteredSwitches.length > 0 ? filteredSwitches : formFactorSwitches;
+        const idx = pool.findIndex((s) => s.id === config.switch.id);
+        const next = pool[(idx + 1) % pool.length];
         setSwitchId(next.id);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [uiMode, activeTab, config.switch.id, setSwitchId]);
+  }, [uiMode, activeTab, config.switch.id, setSwitchId, filteredSwitches, formFactorSwitches]);
 
   if (uiMode === 'soundtest') return null;
 
   const content = (
-    <div className="flex-1 overflow-y-auto keeb-scroll p-3.5 space-y-4">
+    <div className="flex-1 overflow-y-auto keeb-scroll p-3 space-y-3.5">
       {activeTab === 'switches' && (
         <>
-          <SectionLabel right={<AuditionButton label="Test Tap" kind="chord" />}>
-            Switches · 12 Archetypes
-          </SectionLabel>
-          <div className="grid grid-cols-2 gap-2">
-            {SWITCHES.map((sw) => {
-              const selected = config.switch.id === sw.id;
-              return (
-                <button
-                  key={sw.id}
-                  type="button"
-                  onClick={() => setSwitchId(sw.id)}
-                  className={`flex flex-col items-center p-2.5 rounded-2xl transition text-center cursor-pointer ${
-                    selected
-                      ? 'bg-[var(--surface-solid)] ring-2 ring-[var(--accent)] shadow-xs'
-                      : 'hig-group hover:bg-[var(--surface-solid)]'
-                  }`}
-                >
-                  <SwitchIsoSvg
-                    topColor={sw.housingTopColor}
-                    bottomColor={sw.housingBottomColor}
-                    stemColor={sw.stemColor}
-                    opacity={sw.housingOpacity}
-                    size={46}
-                  />
-                  <div className="mt-1 text-[11px] font-semibold text-[var(--text)] leading-tight">
-                    {sw.shortName}
-                  </div>
-                  <div className="text-[9.5px] text-[var(--text-subtle)] mt-0.5">
-                    {sw.type} · {sw.bottomOutG}g
-                  </div>
-                </button>
-              );
-            })}
+          {/* Selected Switch Hero Spec Card */}
+          <div className="hig-group rounded-2xl p-3 space-y-2.5">
+            <div className="flex items-start gap-2.5">
+              <div className="w-[60px] h-[60px] rounded-xl bg-[var(--surface-muted)]/60 flex items-center justify-center shrink-0">
+                <SwitchIsoSvg
+                  topColor={selectedSwitch.housingTopColor}
+                  bottomColor={selectedSwitch.housingBottomColor}
+                  stemColor={selectedSwitch.stemColor}
+                  opacity={selectedSwitch.housingOpacity}
+                  isBox={selectedSwitch.id.startsWith('box-')}
+                  isLowProfile={selectedSwitch.formFactor === 'low-profile'}
+                  size={52}
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-subtle)] truncate">
+                    {selectedSwitch.brand} · {selectedSwitch.formFactor === 'low-profile' ? 'LP' : 'MX'}
+                  </span>
+                  <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--surface-muted)] text-[var(--text)]">
+                    <span
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{ backgroundColor: TYPE_DOT[selectedSwitch.type] }}
+                    />
+                    {selectedSwitch.soundTag}
+                  </span>
+                </div>
+                <div className="text-[13px] font-semibold text-[var(--text)] leading-tight mt-0.5 truncate">
+                  {selectedSwitch.name}
+                </div>
+                <div className="text-[10px] text-[var(--text-subtle)] mt-0.5 truncate">
+                  {selectedSwitch.materials}
+                </div>
+              </div>
+            </div>
+
+            {/* Live Force-Travel Curve */}
+            <div className="rounded-xl bg-[var(--surface-muted)]/45 px-2 pt-1.5 pb-0.5 text-[var(--text)]">
+              <ForceCurveSvg spec={selectedSwitch} />
+            </div>
+
+            {/* 3-Cell Telemetry Strip */}
+            <div className="grid grid-cols-3 gap-1.5 text-center">
+              <div className="rounded-xl bg-[var(--surface-muted)]/55 py-1.5">
+                <div className="text-[9px] uppercase tracking-wider text-[var(--text-subtle)]">Actuation</div>
+                <div className="text-[11.5px] font-semibold font-mono-keeb text-[var(--text)]">
+                  {selectedSwitch.actuationG}g
+                </div>
+              </div>
+              <div className="rounded-xl bg-[var(--surface-muted)]/55 py-1.5">
+                <div className="text-[9px] uppercase tracking-wider text-[var(--text-subtle)]">Bottom</div>
+                <div className="text-[11.5px] font-semibold font-mono-keeb text-[var(--text)]">
+                  {selectedSwitch.bottomOutG}g
+                </div>
+              </div>
+              <div className="rounded-xl bg-[var(--surface-muted)]/55 py-1.5">
+                <div className="text-[9px] uppercase tracking-wider text-[var(--text-subtle)]">Travel</div>
+                <div className="text-[11.5px] font-semibold font-mono-keeb text-[var(--text)]">
+                  {selectedSwitch.preTravelMm}/{selectedSwitch.totalTravelMm}
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Actions Row */}
+            <div className="flex items-center gap-1.5">
+              <AuditionButton label="Test Tap" kind="chord" />
+              <button
+                type="button"
+                onClick={toggleHideKeycaps}
+                className={`flex-1 whitespace-nowrap inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-medium transition cursor-pointer ${
+                  hideKeycaps
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                    : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                <EyeOff className="w-3 h-3" />
+                {hideKeycaps ? 'Show Caps (K)' : 'Hide Keycaps (K)'}
+              </button>
+            </div>
           </div>
+
+          {/* Standard MX vs Low-Profile Segmented Toggle */}
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--surface-muted)]">
+            {([
+              ['standard', 'Standard MX (28)'],
+              ['low-profile', 'Low-Profile (6)'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setFormFactor(id);
+                  setSwitchQuery('');
+                  setSwitchTypeFilter('All');
+                }}
+                className={`py-1 rounded-full text-[10.5px] font-medium transition cursor-pointer whitespace-nowrap ${
+                  config.formFactor === id
+                    ? 'bg-[var(--surface-solid)] text-[var(--text)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Search & Family Filters */}
+          <div className="space-y-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[var(--text-subtle)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={switchQuery}
+                onChange={(e) => setSwitchQuery(e.target.value)}
+                placeholder={`Search ${formFactorSwitches.length} ${config.formFactor === 'low-profile' ? 'low-profile ' : ''}switches…`}
+                className="w-full pl-8 pr-7 py-1.5 rounded-full bg-[var(--surface-muted)] text-[11.5px] text-[var(--text)] placeholder:text-[var(--text-subtle)] outline-none focus:ring-2 focus:ring-[var(--accent)]/40"
+              />
+              {switchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSwitchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-subtle)] hover:text-[var(--text)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1 overflow-x-auto keeb-scroll pb-0.5">
+              {SWITCH_FILTERS.map((type) => {
+                const active = switchTypeFilter === type;
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setSwitchTypeFilter(type)}
+                    className={`whitespace-nowrap px-2.5 py-1 rounded-full text-[10.5px] font-medium transition cursor-pointer ${
+                      active
+                        ? 'bg-[var(--text)] text-[var(--bg)]'
+                        : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {type}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Switch Grid */}
+          {filteredSwitches.length === 0 ? (
+            <div className="hig-group rounded-2xl p-4 text-center text-[11.5px] text-[var(--text-subtle)]">
+              No switches match “{switchQuery}”.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              {filteredSwitches.map((sw) => {
+                const selected = config.switch.id === sw.id;
+                return (
+                  <button
+                    key={sw.id}
+                    type="button"
+                    onClick={() => setSwitchId(sw.id)}
+                    className={`relative flex flex-col items-center p-2.5 rounded-2xl transition text-center cursor-pointer ${
+                      selected
+                        ? 'bg-[var(--surface-solid)] ring-2 ring-[var(--accent)] shadow-xs'
+                        : 'hig-group hover:bg-[var(--surface-solid)]'
+                    }`}
+                  >
+                    <span
+                      className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full"
+                      style={{ backgroundColor: TYPE_DOT[sw.type] }}
+                      title={sw.type}
+                    />
+                    <SwitchIsoSvg
+                      topColor={sw.housingTopColor}
+                      bottomColor={sw.housingBottomColor}
+                      stemColor={sw.stemColor}
+                      opacity={sw.housingOpacity}
+                      isBox={sw.id.startsWith('box-')}
+                      isLowProfile={sw.formFactor === 'low-profile'}
+                      size={44}
+                    />
+                    <div className="mt-0.5 text-[9px] uppercase tracking-wider text-[var(--text-subtle)]">
+                      {sw.brand}
+                    </div>
+                    <div className="text-[11px] font-semibold text-[var(--text)] leading-tight truncate max-w-full">
+                      {sw.shortName}
+                    </div>
+                    <div className="text-[9.5px] text-[var(--text-subtle)] mt-0.5 font-mono-keeb">
+                      {sw.bottomOutG}g · {sw.soundTag}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div>
             <SectionLabel>Switch Mods</SectionLabel>
@@ -313,29 +537,89 @@ export function InspectorSidebar() {
 
       {activeTab === 'layout' && (
         <>
-          <SectionLabel>ANSI Layout Size</SectionLabel>
-          <div className="space-y-2">
-            {LAYOUT_OPTIONS.map((opt) => {
-              const selected = config.layout === opt.id;
-              return (
+          <div>
+            <SectionLabel>Chassis Profile</SectionLabel>
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--surface-muted)]">
+              {([
+                ['standard', 'Standard MX'],
+                ['low-profile', 'Low-Profile'],
+              ] as const).map(([id, label]) => (
                 <button
-                  key={opt.id}
+                  key={id}
                   type="button"
-                  onClick={() => setLayout(opt.id)}
-                  className={`w-full flex items-center gap-3 p-2.5 rounded-2xl transition cursor-pointer text-left ${
-                    selected
-                      ? 'bg-[var(--surface-solid)] ring-2 ring-[var(--accent)] shadow-xs'
-                      : 'hig-group hover:bg-[var(--surface-solid)]'
+                  onClick={() => setFormFactor(id)}
+                  className={`py-1.5 rounded-full text-[11px] font-medium transition cursor-pointer ${
+                    config.formFactor === id
+                      ? 'bg-[var(--surface-solid)] text-[var(--text)] shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
-                  <LayoutIsoSvg layout={opt.id} size={48} />
-                  <div className="min-w-0">
-                    <div className="text-[12.5px] font-semibold text-[var(--text)]">{opt.name}</div>
-                    <div className="text-[10.5px] text-[var(--text-subtle)]">{opt.keyCount} · {opt.description}</div>
-                  </div>
+                  {label}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+            <p className="text-[10px] text-[var(--text-subtle)] px-1.5 mt-1.5 leading-snug">
+              {config.formFactor === 'low-profile'
+                ? 'Slim CNC case · Kailh Choc / Gateron LP hot-swap · nSA caps & foams'
+                : 'Full-height MX case · 28 standard switches · Cherry/OEM/SA/XDA caps'}
+            </p>
+          </div>
+
+          <div>
+            <SectionLabel>Keyboard Type · 12 Layouts</SectionLabel>
+            <div className="flex items-center gap-1 overflow-x-auto keeb-scroll pb-1.5">
+              {LAYOUT_CAT_FILTERS.map((cat) => {
+                const active = layoutCatFilter === cat;
+                const label = cat === 'ErgoSplit' ? 'Ergo & Split' : cat === 'All' ? 'All (12)' : cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setLayoutCatFilter(cat)}
+                    className={`whitespace-nowrap px-2.5 py-1 rounded-full text-[10.5px] font-medium transition cursor-pointer ${
+                      active
+                        ? 'bg-[var(--text)] text-[var(--bg)]'
+                        : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-1.5 mt-1">
+              {filteredLayouts.map((opt) => {
+                const selected = config.layout === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setLayout(opt.id)}
+                    className={`w-full flex items-center gap-2.5 p-2.5 rounded-2xl transition cursor-pointer text-left ${
+                      selected
+                        ? 'bg-[var(--surface-solid)] ring-2 ring-[var(--accent)] shadow-xs'
+                        : 'hig-group hover:bg-[var(--surface-solid)]'
+                    }`}
+                  >
+                    <LayoutIsoSvg layout={opt.id} size={48} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="text-[12px] font-semibold text-[var(--text)] truncate">
+                          {opt.name}
+                        </div>
+                        <span className="shrink-0 text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[var(--surface-muted)] text-[var(--text-subtle)]">
+                          {opt.category}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-[var(--text-subtle)] truncate mt-0.5">
+                        {opt.keyCount} · {opt.description}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {config.layout === '75' && (
@@ -349,6 +633,12 @@ export function InspectorSidebar() {
                   onChange={setHasKnob}
                 />
               </div>
+            </div>
+          )}
+
+          {config.layout === 'macropad' && (
+            <div className="hig-group rounded-2xl px-3 py-2 text-[10.5px] text-[var(--text-muted)]">
+              Includes built-in fluted rotary encoder knob (click to mute, scroll for volume).
             </div>
           )}
         </>
@@ -449,7 +739,24 @@ export function InspectorSidebar() {
 
       {activeTab === 'plate' && (
         <>
-          <SectionLabel right={<AuditionButton label="Test" kind="chord" />}>
+          <SectionLabel
+            right={
+              <>
+                <button
+                  type="button"
+                  onClick={toggleExploded}
+                  className={`whitespace-nowrap px-2 py-1 rounded-full text-[10px] font-medium transition cursor-pointer ${
+                    exploded
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                      : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  Exploded
+                </button>
+                <AuditionButton label="Test" kind="chord" />
+              </>
+            }
+          >
             Switch Plate
           </SectionLabel>
           <div className="space-y-1.5">
@@ -482,7 +789,24 @@ export function InspectorSidebar() {
 
       {activeTab === 'mods' && (
         <>
-          <SectionLabel right={<AuditionButton label="Test" kind="chord" />}>
+          <SectionLabel
+            right={
+              <>
+                <button
+                  type="button"
+                  onClick={toggleExploded}
+                  className={`whitespace-nowrap px-2 py-1 rounded-full text-[10px] font-medium transition cursor-pointer ${
+                    exploded
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                      : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  Exploded
+                </button>
+                <AuditionButton label="Test" kind="chord" />
+              </>
+            }
+          >
             Case Foam
           </SectionLabel>
           <div className="grid grid-cols-2 gap-2">
@@ -560,7 +884,24 @@ export function InspectorSidebar() {
 
       {activeTab === 'stabilizers' && (
         <>
-          <SectionLabel right={<AuditionButton label="Test Space" kind="space" />}>
+          <SectionLabel
+            right={
+              <>
+                <button
+                  type="button"
+                  onClick={toggleHideKeycaps}
+                  className={`whitespace-nowrap px-2 py-1 rounded-full text-[10px] font-medium transition cursor-pointer ${
+                    hideKeycaps
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                      : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  Hide Caps
+                </button>
+                <AuditionButton label="Test Space" kind="space" />
+              </>
+            }
+          >
             Stabilizer Tuning
           </SectionLabel>
           <div className="space-y-2">
@@ -600,14 +941,21 @@ export function InspectorSidebar() {
                   config.keycaps.profile === p.id
                     ? 'bg-[var(--surface-solid)] ring-2 ring-[var(--accent)] shadow-xs'
                     : 'hig-group hover:bg-[var(--surface-solid)]'
-                }`}
+                } ${p.id === 'low-profile' ? 'col-span-2 flex-row justify-center gap-3 py-2' : ''}`}
               >
                 <KeycapProfileIsoSvg profile={p.id} size={34} />
-                <span className="text-[11px] font-semibold text-[var(--text)]">{p.name}</span>
-                <span className="text-[9.5px] text-[var(--text-subtle)]">{p.heightNote}</span>
+                <div className={p.id === 'low-profile' ? 'text-left' : 'flex flex-col items-center'}>
+                  <span className="text-[11px] font-semibold text-[var(--text)] block">{p.name}</span>
+                  <span className="text-[9.5px] text-[var(--text-subtle)] block">{p.heightNote}</span>
+                </div>
               </button>
             ))}
           </div>
+          {config.formFactor === 'low-profile' && (
+            <p className="text-[10px] text-[var(--text-subtle)] px-1 -mt-1.5 leading-snug">
+              Slim nSA / Choc keycaps match low-profile switches — colorways, legends & artisans remain customizable.
+            </p>
+          )}
 
           <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--surface-muted)]">
             {KEYCAP_MATERIALS.map((m) => (
@@ -940,7 +1288,7 @@ export function InspectorSidebar() {
 
       {/* Desktop Two-Column macOS Inspector Sidebar */}
       {!sidebarCollapsed && (
-        <aside className="hidden md:flex fixed top-[66px] left-4 bottom-[80px] w-[328px] z-20 hig-material rounded-[22px] overflow-hidden">
+        <aside className="hidden md:flex fixed top-[66px] left-4 bottom-[80px] w-[344px] z-20 hig-material rounded-[22px] overflow-hidden">
           {/* Narrow Icon Rail */}
           <nav
             aria-label="Inspector sections"

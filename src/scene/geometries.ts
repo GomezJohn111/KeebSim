@@ -62,6 +62,14 @@ export function getKeycapBodyGeometry(
       dishDepth = 0.026;
       spherical = true;
       break;
+    case 'low-profile':
+      h = 0.23;
+      taper = 0.84;
+      rowTilt = 0;
+      rowHeightBonus = 0;
+      dishDepth = 0.018;
+      spherical = true;
+      break;
   }
 
   const finalH = h + rowHeightBonus;
@@ -139,7 +147,7 @@ export function getKeycapTopPlaneGeometry(
   const finalH = body.userData.topHeight as number;
   const rowTilt = body.userData.rowTilt as number;
   const dishDepth = body.userData.dishDepth as number;
-  const spherical = profile === 'sa' || profile === 'xda';
+  const spherical = profile === 'sa' || profile === 'xda' || profile === 'low-profile';
 
   const plane = new THREE.PlaneGeometry(topW, topD, 4, 4);
   plane.rotateX(-Math.PI / 2);
@@ -307,6 +315,139 @@ export function getRoundedSlabGeometry(
     bevelEnabled: true,
     bevelThickness: Math.min(0.032, h * 0.22),
     bevelSize: Math.min(0.032, h * 0.22),
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  g.rotateX(Math.PI / 2);
+  g.computeVertexNormals();
+  geomCache.set(key, g);
+  return g;
+}
+
+/**
+ * Builds a closed THREE.Shape with quadratic corner rounding around arbitrary vertices.
+ */
+function buildRoundedPolygonPoints(pts: Array<[number, number]>, radius: number, target: THREE.Shape | THREE.Path) {
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i - 1 + n) % n];
+    const curr = pts[i];
+    const next = pts[(i + 1) % n];
+
+    const v1x = prev[0] - curr[0];
+    const v1y = prev[1] - curr[1];
+    const l1 = Math.hypot(v1x, v1y) || 1;
+
+    const v2x = next[0] - curr[0];
+    const v2y = next[1] - curr[1];
+    const l2 = Math.hypot(v2x, v2y) || 1;
+
+    const r = Math.min(radius, l1 * 0.28, l2 * 0.28);
+    const p1x = curr[0] + (v1x / l1) * r;
+    const p1y = curr[1] + (v1y / l1) * r;
+    const p2x = curr[0] + (v2x / l2) * r;
+    const p2y = curr[1] + (v2y / l2) * r;
+
+    if (i === 0) target.moveTo(p1x, p1y);
+    else target.lineTo(p1x, p1y);
+    target.quadraticCurveTo(curr[0], curr[1], p2x, p2y);
+  }
+  target.closePath();
+}
+
+export function getRoundedPolygonShape(pts: Array<[number, number]>, radius = 0.28): THREE.Shape {
+  const s = new THREE.Shape();
+  buildRoundedPolygonPoints(pts, radius, s);
+  return s;
+}
+
+/**
+ * Exact mitered uniform outward offset for the clockwise 6-vertex Alice/Arisu chevron hull.
+ */
+export function getAlicePoints(pad: number): Array<[number, number]> {
+  const base: Array<[number, number]> = [
+    [0, -3.55],
+    [9.35, -2.02],
+    [8.6, 3.45],
+    [0, 1.98],
+    [-8.6, 3.45],
+    [-9.35, -2.02],
+  ];
+  if (Math.abs(pad) < 1e-4) return base;
+
+  const n = base.length;
+  // Build offset line (px, py, dx, dy) for each edge using outward normal (dy, -dx)/len
+  const lines = base.map((p, i) => {
+    const q = base[(i + 1) % n];
+    const dx = q[0] - p[0];
+    const dy = q[1] - p[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = dy / len;
+    const ny = -dx / len;
+    return {
+      px: p[0] + nx * pad,
+      py: p[1] + ny * pad,
+      dx,
+      dy,
+    };
+  });
+
+  const out: Array<[number, number]> = [];
+  for (let i = 0; i < n; i++) {
+    const l1 = lines[(i - 1 + n) % n];
+    const l2 = lines[i];
+    const det = l1.dx * l2.dy - l1.dy * l2.dx;
+    if (Math.abs(det) < 1e-6) {
+      out.push([l2.px, l2.py]);
+      continue;
+    }
+    const rx = l2.px - l1.px;
+    const ry = l2.py - l1.py;
+    const t = (rx * l2.dy - ry * l2.dx) / det;
+    out.push([l1.px + l1.dx * t, l1.py + l1.dy * t]);
+  }
+  return out;
+}
+
+export function getAliceCaseFrameGeometry(
+  outerPad: number,
+  innerPad: number,
+  height: number
+): THREE.BufferGeometry {
+  const key = `alice_frame_${outerPad.toFixed(2)}_${innerPad.toFixed(2)}_${height.toFixed(2)}`;
+  const cached = geomCache.get(key);
+  if (cached) return cached;
+
+  const shape = getRoundedPolygonShape(getAlicePoints(outerPad), 0.34);
+  const hole = new THREE.Path();
+  buildRoundedPolygonPoints(getAlicePoints(innerPad), 0.14, hole);
+  shape.holes.push(hole);
+
+  const g = new THREE.ExtrudeGeometry(shape, {
+    depth: height,
+    bevelEnabled: true,
+    bevelThickness: 0.042,
+    bevelSize: 0.036,
+    bevelSegments: 3,
+    curveSegments: 8,
+  });
+  g.rotateX(Math.PI / 2);
+  g.computeVertexNormals();
+  geomCache.set(key, g);
+  return g;
+}
+
+export function getAliceSlabGeometry(pad: number, height: number): THREE.BufferGeometry {
+  const key = `alice_slab_${pad.toFixed(2)}_${height.toFixed(2)}`;
+  const cached = geomCache.get(key);
+  if (cached) return cached;
+
+  const shape = getRoundedPolygonShape(getAlicePoints(pad), Math.max(0.14, 0.28 + pad * 0.1));
+  const g = new THREE.ExtrudeGeometry(shape, {
+    depth: height,
+    bevelEnabled: true,
+    bevelThickness: Math.min(0.03, height * 0.22),
+    bevelSize: Math.min(0.03, height * 0.22),
     bevelSegments: 2,
     curveSegments: 8,
   });

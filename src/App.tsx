@@ -88,6 +88,10 @@ export function App() {
           state.toggleExploded();
           return;
         }
+        if (e.key.toLowerCase() === 'k') {
+          state.toggleHideKeycaps();
+          return;
+        }
         if (e.key.toLowerCase() === 'x') {
           state.toggleXray();
           return;

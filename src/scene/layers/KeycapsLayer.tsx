@@ -3,18 +3,16 @@ import { ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { soundEngine } from '../../audio/soundEngine';
 import { useKeyboardStore } from '../../store/useKeyboardStore';
-import { ArtisanId, KeyboardConfig, KeyDef } from '../../types/keyboard';
+import { ArtisanId, KeyboardConfig, KeyDef, LayoutGeometry } from '../../types/keyboard';
 import { keyStateBus } from '../../utils/keyStateBus';
 import { getKeycapBodyGeometry, getKeycapTopPlaneGeometry, UNIT } from '../geometries';
 import { getKeycapLegendTexture } from '../textures';
 
 interface KeycapsLayerProps {
-  keys: KeyDef[];
-  totalWidth: number;
-  totalDepth: number;
-  knobPos?: { x: number; y: number };
+  layout: LayoutGeometry;
   config: KeyboardConfig;
   offset: number;
+  hideKeycaps: boolean;
   paintMode: boolean;
   paintTool: 'brush' | 'eraser';
   onPaintKey: (code: string) => void;
@@ -44,8 +42,8 @@ function contrastLegend(hex: string, preferred: string): string {
 function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
   if (id === 'resin-koi') {
     return (
-      <group position={[0, 0.24, 0]}>
-        <mesh castShadow receiveShadow position={[0, 0.14, 0]}>
+      <group position={[0, 0, 0]}>
+        <mesh castShadow receiveShadow position={[0, 0.26, 0]}>
           <boxGeometry args={[0.84, 0.52, 0.84]} />
           <meshPhysicalMaterial
             color="#D4F0F8"
@@ -56,11 +54,11 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
             clearcoat={1}
           />
         </mesh>
-        <mesh position={[-0.08, 0.14, 0.04]} rotation={[0.2, 0.6, 0]}>
+        <mesh position={[-0.08, 0.26, 0.04]} rotation={[0.2, 0.6, 0]}>
           <capsuleGeometry args={[0.09, 0.28, 6, 12]} />
           <meshStandardMaterial color="#EE6C4D" roughness={0.35} />
         </mesh>
-        <mesh position={[0.14, 0.2, -0.1]} rotation={[-0.1, -0.4, 0.3]}>
+        <mesh position={[0.14, 0.32, -0.1]} rotation={[-0.1, -0.4, 0.3]}>
           <sphereGeometry args={[0.08, 12, 12]} />
           <meshStandardMaterial color="#F8FAFC" roughness={0.3} />
         </mesh>
@@ -69,12 +67,12 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
   }
   if (id === 'brass-paw') {
     return (
-      <group position={[0, 0.02, 0]}>
-        <mesh castShadow receiveShadow position={[0, 0.22, 0]}>
-          <boxGeometry args={[0.82, 0.44, 0.82]} />
+      <group position={[0, 0, 0]}>
+        <mesh castShadow receiveShadow position={[0, 0.24, 0]}>
+          <boxGeometry args={[0.82, 0.48, 0.82]} />
           <meshStandardMaterial color="#C8A252" metalness={0.92} roughness={0.22} />
         </mesh>
-        <mesh position={[0, 0.46, 0.1]}>
+        <mesh position={[0, 0.5, 0.1]}>
           <sphereGeometry args={[0.14, 14, 10]} />
           <meshStandardMaterial color="#E6B2B8" roughness={0.35} />
         </mesh>
@@ -84,7 +82,7 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
           [0.08, -0.16],
           [0.18, -0.08],
         ].map(([px, pz], i) => (
-          <mesh key={i} position={[px, 0.46, pz]}>
+          <mesh key={i} position={[px, 0.5, pz]}>
             <sphereGeometry args={[0.065, 10, 8]} />
             <meshStandardMaterial color="#E6B2B8" roughness={0.35} />
           </mesh>
@@ -94,12 +92,12 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
   }
   if (id === 'titanium-geo') {
     return (
-      <group position={[0, 0.02, 0]}>
-        <mesh castShadow receiveShadow position={[0, 0.2, 0]}>
-          <boxGeometry args={[0.82, 0.4, 0.82]} />
+      <group position={[0, 0, 0]}>
+        <mesh castShadow receiveShadow position={[0, 0.22, 0]}>
+          <boxGeometry args={[0.82, 0.44, 0.82]} />
           <meshStandardMaterial color="#586372" metalness={0.9} roughness={0.26} />
         </mesh>
-        <mesh castShadow position={[0, 0.49, 0]} rotation={[0.2, 0.78, 0.1]}>
+        <mesh castShadow position={[0, 0.52, 0]} rotation={[0.2, 0.78, 0.1]}>
           <octahedronGeometry args={[0.26, 0]} />
           <meshStandardMaterial color="#9BB1C4" metalness={0.95} roughness={0.14} flatShading />
         </mesh>
@@ -107,16 +105,16 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
     );
   }
   return (
-    <group position={[0, 0.02, 0]}>
-      <mesh castShadow receiveShadow position={[0, 0.18, 0]}>
-        <boxGeometry args={[0.82, 0.36, 0.82]} />
+    <group position={[0, 0, 0]}>
+      <mesh castShadow receiveShadow position={[0, 0.19, 0]}>
+        <boxGeometry args={[0.82, 0.38, 0.82]} />
         <meshStandardMaterial color="#21242A" roughness={0.72} metalness={0.1} />
       </mesh>
-      <mesh castShadow position={[0, 0.56, 0]}>
+      <mesh castShadow position={[0, 0.58, 0]}>
         <coneGeometry args={[0.36, 0.48, 4]} />
         <meshStandardMaterial color="#343942" roughness={0.62} metalness={0.15} flatShading />
       </mesh>
-      <mesh position={[0, 0.71, 0]}>
+      <mesh position={[0, 0.73, 0]}>
         <coneGeometry args={[0.14, 0.19, 4]} />
         <meshStandardMaterial color="#ECEEF2" roughness={0.5} flatShading />
       </mesh>
@@ -149,8 +147,9 @@ function SingleKeycap({
   const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
 
   const isArtisan = keyDef.code === 'Escape' && config.keycaps.artisan !== 'none';
-  const isSpacebar = keyDef.code === 'Space';
+  const isSpacebar = keyDef.zone === 'space' && keyDef.width >= 2;
   const hasHomingBar = keyDef.code === 'KeyF' || keyDef.code === 'KeyJ' || keyDef.code === 'Numpad5';
+  const isLowProfile = config.formFactor === 'low-profile';
 
   const baseColor = getKeyBaseColor(keyDef, config);
   const legendColor = contrastLegend(baseColor, config.keycaps.colors.legend);
@@ -199,7 +198,7 @@ function SingleKeycap({
   useFrame((_, delta) => {
     if (!ref.current) return;
     const isPressed = keyStateBus.pressed.has(keyDef.code);
-    const targetY = isPressed ? -0.19 : 0;
+    const targetY = isPressed ? (isLowProfile ? -0.1 : -0.19) : 0;
     const speed = isPressed ? 36 : 22;
     const k = 1 - Math.exp(-speed * Math.min(delta, 0.05));
     ref.current.position.y = THREE.MathUtils.lerp(ref.current.position.y, targetY, k);
@@ -248,7 +247,7 @@ function SingleKeycap({
   };
 
   return (
-    <group position={[x, 0, z]}>
+    <group position={[x, 0, z]} rotation={[0, keyDef.rotY ?? 0, 0]}>
       <group
         ref={ref}
         onPointerDown={handlePointerDown}
@@ -256,7 +255,9 @@ function SingleKeycap({
         onPointerUp={handlePointerUp}
       >
         {isArtisan ? (
-          <ArtisanEscSculpt id={config.keycaps.artisan} />
+          <group scale={[1, isLowProfile ? 0.65 : 1, 1]}>
+            <ArtisanEscSculpt id={config.keycaps.artisan} />
+          </group>
         ) : (
           <>
             <mesh geometry={bodyGeom} castShadow receiveShadow>
@@ -289,7 +290,15 @@ function SingleKeycap({
   );
 }
 
-function RotaryKnob({ pos, color }: { pos: { x: number; y: number }; color: string }) {
+function RotaryKnob({
+  pos,
+  color,
+  isLowProfile,
+}: {
+  pos: { x: number; y: number };
+  color: string;
+  isLowProfile: boolean;
+}) {
   const ref = useRef<THREE.Group>(null);
   const currentRot = useRef(0);
   const volume = useKeyboardStore((s) => s.volume);
@@ -323,9 +332,16 @@ function RotaryKnob({ pos, color }: { pos: { x: number; y: number }; color: stri
   };
 
   const flutes = useMemo(() => Array.from({ length: 16 }).map((_, i) => (i / 16) * Math.PI * 2), []);
+  const hScale = isLowProfile ? 0.62 : 1;
 
   return (
-    <group position={[pos.x, 0.06, pos.y]} ref={ref} onClick={handleClick} onWheel={handleWheel}>
+    <group
+      position={[pos.x, isLowProfile ? -0.02 : 0.06, pos.y]}
+      scale={[1, hScale, 1]}
+      ref={ref}
+      onClick={handleClick}
+      onWheel={handleWheel}
+    >
       <mesh castShadow receiveShadow position={[0, 0.22, 0]}>
         <cylinderGeometry args={[0.365, 0.385, 0.44, 28]} />
         <meshStandardMaterial color={color} metalness={0.88} roughness={0.26} />
@@ -350,45 +366,53 @@ function RotaryKnob({ pos, color }: { pos: { x: number; y: number }; color: stri
 }
 
 export function KeycapsLayer({
-  keys,
-  totalWidth,
-  totalDepth,
-  knobPos,
+  layout,
   config,
   offset,
+  hideKeycaps,
   paintMode,
   paintTool,
   onPaintKey,
   onEraseKey,
 }: KeycapsLayerProps) {
   const groupRef = useRef<THREE.Group>(null);
-  const cx = totalWidth / 2;
-  const cz = totalDepth / 2;
+  const isLowProfile = config.formFactor === 'low-profile';
+  const baseY = isLowProfile ? 0.3 : 0.57;
 
   useFrame((_, delta) => {
     if (!groupRef.current) return;
     const k = 1 - Math.exp(-9 * Math.min(delta, 0.05));
-    groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, 0.71 + offset, k);
+    groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, baseY + offset, k);
   });
 
   const knobColor = config.case.color === '#ECECE7' ? '#C8A559' : config.keycaps.colors.accent;
 
   return (
-    <group ref={groupRef} position={[0, 0.71, 0]}>
-      {keys.map((keyDef) => (
-        <SingleKeycap
-          key={keyDef.code}
-          keyDef={keyDef}
-          x={(keyDef.x + keyDef.width / 2 - cx) * UNIT}
-          z={(keyDef.y + keyDef.height / 2 - cz) * UNIT}
-          config={config}
-          paintMode={paintMode}
-          paintTool={paintTool}
-          onPaintKey={onPaintKey}
-          onEraseKey={onEraseKey}
-        />
-      ))}
-      {knobPos && <RotaryKnob pos={knobPos} color={knobColor} />}
+    <group ref={groupRef} position={[0, baseY, 0]}>
+      {layout.sections.map((sec, secIdx) => {
+        const secKeys = layout.keys.filter((k) => (k.section ?? 0) === secIdx);
+        const cx = sec.width / 2;
+        const cz = sec.depth / 2;
+        return (
+          <group key={sec.id} position={[sec.offsetX, 0, sec.offsetZ]} rotation={[0, sec.yaw, 0]}>
+            {!hideKeycaps &&
+              secKeys.map((keyDef) => (
+                <SingleKeycap
+                  key={keyDef.code}
+                  keyDef={keyDef}
+                  x={(keyDef.x + keyDef.width / 2 - cx) * UNIT}
+                  z={(keyDef.y + keyDef.height / 2 - cz) * UNIT}
+                  config={config}
+                  paintMode={paintMode}
+                  paintTool={paintTool}
+                  onPaintKey={onPaintKey}
+                  onEraseKey={onEraseKey}
+                />
+              ))}
+            {sec.knobPos && <RotaryKnob pos={sec.knobPos} color={knobColor} isLowProfile={isLowProfile} />}
+          </group>
+        );
+      })}
     </group>
   );
 }

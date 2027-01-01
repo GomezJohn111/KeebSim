@@ -1,4 +1,20 @@
-export type LayoutId = '60' | '65' | '75' | 'tkl' | '96' | '100';
+export type FormFactor = 'standard' | 'low-profile';
+
+export type LayoutId =
+  | '40'
+  | '60'
+  | '65'
+  | '75'
+  | 'tkl'
+  | '96'
+  | '100'
+  | 'ortho'
+  | 'macropad'
+  | 'alice'
+  | 'split-65'
+  | 'split-ergo';
+
+export type LayoutCategory = 'Standard' | 'Compact' | 'Ergonomic' | 'Split';
 
 export type CaseMaterial = 'aluminum' | 'polycarbonate' | 'acrylic' | 'wood' | 'abs';
 export type CaseFinish = 'anodized' | 'matte' | 'glossy' | 'brushed' | 'frosted';
@@ -17,23 +33,52 @@ export type TapeModLayers = 0 | 1 | 2 | 3;
 
 export type SwitchType = 'Linear' | 'Tactile' | 'Clicky' | 'Silent';
 
+export type SwitchSoundTag = 'Thock' | 'Clack' | 'Creamy' | 'Poppy' | 'Clicky' | 'Silent';
+
 export type SwitchId =
+  // Linears (12)
   | 'alpaca'
   | 'milky-yellow'
+  | 'oil-king'
   | 'black-ink'
   | 'mx-black'
+  | 'mx-red'
   | 'nk-cream'
-  | 'oil-king'
+  | 'hmx-cloud'
+  | 'hmx-xinhai'
+  | 'vertex-v1'
+  | 'ktt-kang-white'
+  | 'akko-cream-yellow'
+  // Tactiles (8)
   | 'boba-u4t'
   | 'holy-panda'
   | 'mx-brown'
+  | 'baby-kangaroo'
+  | 'akko-lavender'
+  | 'durock-t1'
+  | 'zealios-v2'
+  | 'boba-u4-silent'
+  // Clickies (4)
   | 'box-navy'
+  | 'box-jade'
+  | 'box-white'
   | 'mx-blue'
-  | 'silent-red';
+  // Silents (4)
+  | 'silent-red'
+  | 'bobagum-pink'
+  | 'silent-black-ink'
+  | 'lichicx-raw-silent'
+  // Low-Profile (6)
+  | 'lofree-ghost'
+  | 'gateron-lp-red'
+  | 'choc-sunset'
+  | 'gateron-lp-wisteria'
+  | 'choc-robin'
+  | 'choc-twilight';
 
 export type StabilizerMod = 'stock' | 'lubed' | 'holee';
 
-export type KeycapProfile = 'cherry' | 'oem' | 'sa' | 'xda';
+export type KeycapProfile = 'cherry' | 'oem' | 'sa' | 'xda' | 'low-profile';
 export type KeycapMaterial = 'pbt' | 'abs';
 export type LegendStyle = 'standard' | 'minimal' | 'blank';
 export type OsLegendMode = 'mac' | 'win';
@@ -63,26 +108,43 @@ export interface KeyDef {
   code: string;
   label: string;
   subLabel?: string;
-  x: number; // left edge in U units
-  y: number; // top edge in U units
+  x: number; // left edge in U units (relative to section origin)
+  y: number; // top edge in U units (relative to section origin)
   width: number; // U units
   height: number; // U units
   row: number; // 0 = F-row/number top, 4 = bottom row
   zone: KeyZone;
   hasStabilizer?: boolean;
   stabOrientation?: 'horizontal' | 'vertical';
+  rotY?: number;
+  section?: number;
+}
+
+export interface LayoutSection {
+  id: string;
+  offsetX: number;
+  offsetZ: number;
+  yaw: number;
+  width: number;
+  depth: number;
+  knobPos?: { x: number; y: number }; // local centered coordinates within section
 }
 
 export interface LayoutGeometry {
   id: LayoutId;
+  category: LayoutCategory;
+  isSplit: boolean;
+  isAlice?: boolean;
   keys: KeyDef[];
   totalWidth: number;
   totalDepth: number;
-  knobPos?: { x: number; y: number }; // center in centered scene coords
+  sections: LayoutSection[];
+  knobPos?: { x: number; y: number }; // world centered scene coords (convenience)
 }
 
 export interface KeyboardConfig {
   name: string;
+  formFactor: FormFactor;
   layout: LayoutId;
   hasKnob: boolean;
   case: {
@@ -139,9 +201,15 @@ export interface SwitchSpec {
   id: SwitchId;
   name: string;
   shortName: string;
+  brand: string;
+  formFactor: FormFactor;
   type: SwitchType;
   actuationG: number;
   bottomOutG: number;
+  preTravelMm: number;
+  totalTravelMm: number;
+  materials: string;
+  soundTag: SwitchSoundTag;
   soundProfile: string;
   description: string;
   housingTopColor: string;

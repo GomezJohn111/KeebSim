@@ -4,6 +4,7 @@ import { useKeyboardStore } from '../store/useKeyboardStore';
 const SHORTCUTS: Array<[string, string]> = [
   ['Tab', 'Cycle switches (Switches tab)'],
   ['E', 'Toggle Exploded View'],
+  ['K', 'Hide / Show Keycaps'],
   ['X', 'Toggle X-Ray Case'],
   ['⌘Z / Ctrl+Z', 'Undo last build change'],
   ['⇧⌘Z / Ctrl+Y', 'Redo build change'],

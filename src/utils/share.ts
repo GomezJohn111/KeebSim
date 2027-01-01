@@ -36,6 +36,7 @@ export function decodeBuildFromHash(hash: string): KeyboardConfig | null {
     return {
       ...DEFAULT_CONFIG,
       ...parsed,
+      formFactor: parsed.formFactor ?? DEFAULT_CONFIG.formFactor,
       case: { ...DEFAULT_CONFIG.case, ...parsed.case },
       mods: { ...DEFAULT_CONFIG.mods, ...parsed.mods },
       switch: { ...DEFAULT_CONFIG.switch, ...parsed.switch },
@@ -56,6 +57,7 @@ export function decodeBuildFromHash(hash: string): KeyboardConfig | null {
 
 export function getConfigDiffSummary(a: KeyboardConfig, b: KeyboardConfig): string[] {
   const diffs: string[] = [];
+  if (a.formFactor !== b.formFactor) diffs.push(`Profile: ${a.formFactor} → ${b.formFactor}`);
   if (a.layout !== b.layout) diffs.push(`Layout: ${a.layout}% → ${b.layout}%`);
   if (a.case.material !== b.case.material) diffs.push(`Case: ${a.case.material} → ${b.case.material}`);
   if (a.case.mount !== b.case.mount) diffs.push(`Mount: ${a.case.mount} → ${b.case.mount}`);
@@ -92,6 +94,7 @@ export function formatSpecSheetText(
     `KeebSim Build — ${config.name}`,
     `Acoustic Profile: ${descriptor}${weightG ? ` (~${(weightG / 1000).toFixed(2)} kg)` : ''}`,
     `──────────────────────────────`,
+    `Chassis:     ${config.formFactor === 'low-profile' ? 'Low-Profile Slim' : 'Standard MX'}`,
     `Layout:      ${config.layout.toUpperCase()}${config.layout === '75' && config.hasKnob ? ' (Rotary Knob)' : ''}`,
     `Case:        ${config.case.material} · ${config.case.finish} (${config.case.color})`,
     `Mount:       ${config.case.mount}`,

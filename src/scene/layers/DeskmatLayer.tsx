@@ -40,9 +40,10 @@ export function DeskmatLayer({ config, totalWidth, totalDepth }: DeskmatLayerPro
 
   const isGlass = config.deskmat.material === 'glass';
   const isStitched = config.deskmat.material === 'cloth' || config.deskmat.material === 'felt';
+  const matY = config.formFactor === 'low-profile' ? -0.4 : -0.61;
 
   return (
-    <group position={[0, -0.78, 0]}>
+    <group position={[0, matY, 0]}>
       <mesh geometry={geom} receiveShadow position={[0, 0, 0]}>
         <meshStandardMaterial
           map={texture ?? undefined}

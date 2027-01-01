@@ -2,22 +2,19 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getSwitchById } from '../../data/catalog';
-import { KeyboardConfig, KeyDef } from '../../types/keyboard';
+import { getKeyWorldTransform } from '../../data/layouts';
+import { KeyboardConfig, LayoutGeometry } from '../../types/keyboard';
 import { keyStateBus } from '../../utils/keyStateBus';
 import { getMxCrossStemGeometry, getSwitchTopHousingGeometry, UNIT } from '../geometries';
 
 interface SwitchesAndStabsLayerProps {
-  keys: KeyDef[];
-  totalWidth: number;
-  totalDepth: number;
+  layout: LayoutGeometry;
   config: KeyboardConfig;
   offset: number;
 }
 
 export function SwitchesAndStabsLayer({
-  keys,
-  totalWidth,
-  totalDepth,
+  layout,
   config,
   offset,
 }: SwitchesAndStabsLayerProps) {
@@ -29,9 +26,27 @@ export function SwitchesAndStabsLayer({
   const ledRef = useRef<THREE.InstancedMesh>(null);
 
   const sw = getSwitchById(config.switch.id);
+  const isLowProfile = config.formFactor === 'low-profile';
+  const baseY = isLowProfile ? 0.18 : 0.34;
+  const bottomY = isLowProfile ? 0.045 : 0.08;
+  const bottomScaleY = isLowProfile ? 0.56 : 1;
+  const topY = isLowProfile ? 0.12 : 0.22;
+  const topScaleY = isLowProfile ? 0.58 : 1;
+  const stemY = isLowProfile ? 0.205 : 0.34;
+  const stemScaleY = isLowProfile ? 0.65 : 1;
+  const filmY = isLowProfile ? 0.09 : 0.16;
+  const ledY = isLowProfile ? 0.155 : 0.28;
+  const stabY = isLowProfile ? 0.07 : 0.12;
+  const stabScaleY = isLowProfile ? 0.65 : 1;
+  const stemTravel = isLowProfile ? -0.075 : -0.11;
+
+  const { keys, sections, totalWidth } = layout;
   const count = keys.length;
-  const cx = totalWidth / 2;
-  const cz = totalDepth / 2;
+
+  const keyTransforms = useMemo(
+    () => keys.map((k) => getKeyWorldTransform(k, sections)),
+    [keys, sections]
+  );
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const tmpColor = useMemo(() => new THREE.Color(), []);
@@ -44,29 +59,36 @@ export function SwitchesAndStabsLayer({
   useLayoutEffect(() => {
     stemOffsets.current = new Float32Array(count);
     for (let i = 0; i < count; i++) {
-      const k = keys[i];
-      const x = (k.x + k.width / 2 - cx) * UNIT;
-      const z = (k.y + k.height / 2 - cz) * UNIT;
+      const t = keyTransforms[i];
+      const wx = t.x * UNIT;
+      const wz = t.z * UNIT;
 
-      dummy.position.set(x, 0.08, z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(1, 1, 1);
+      dummy.position.set(wx, bottomY, wz);
+      dummy.rotation.set(0, t.rotY, 0);
+      dummy.scale.set(1, bottomScaleY, 1);
       dummy.updateMatrix();
       bottomRef.current?.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(x, 0.24, z);
+      dummy.position.set(wx, topY, wz);
+      dummy.scale.set(1, topScaleY, 1);
       dummy.updateMatrix();
       topRef.current?.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(x, 0.36, z);
+      dummy.position.set(wx, stemY, wz);
+      dummy.scale.set(1, stemScaleY, 1);
       dummy.updateMatrix();
       stemRef.current?.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(x, 0.16, z);
+      dummy.position.set(wx, filmY, wz);
+      dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       filmRef.current?.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(x, 0.32, z + 0.18);
+      // Offset LED slightly forward in the key's rotated local frame
+      const lx = Math.sin(t.rotY) * 0.19;
+      const lz = Math.cos(t.rotY) * 0.19;
+      dummy.position.set(wx + lx, ledY, wz + lz);
+      dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       ledRef.current?.setMatrixAt(i, dummy.matrix);
     }
@@ -75,13 +97,13 @@ export function SwitchesAndStabsLayer({
     if (stemRef.current) stemRef.current.instanceMatrix.needsUpdate = true;
     if (filmRef.current) filmRef.current.instanceMatrix.needsUpdate = true;
     if (ledRef.current) ledRef.current.instanceMatrix.needsUpdate = true;
-  }, [keys, count, cx, cz, dummy]);
+  }, [keyTransforms, count, dummy, bottomY, bottomScaleY, topY, topScaleY, stemY, stemScaleY, filmY, ledY]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     if (groupRef.current) {
       const k = 1 - Math.exp(-9 * dt);
-      groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, 0.38 + offset, k);
+      groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, baseY + offset, k);
     }
 
     // Live per-key MX cross stem depression (only uploads when moving)
@@ -91,15 +113,16 @@ export function SwitchesAndStabsLayer({
       for (let i = 0; i < count; i++) {
         const key = keys[i];
         const pressed = keyStateBus.pressed.has(key.code);
-        const target = pressed ? -0.11 : 0;
+        const target = pressed ? stemTravel : 0;
         const cur = arr[i];
         if (Math.abs(cur - target) > 0.001) {
           const speed = pressed ? 38 : 24;
           const next = THREE.MathUtils.lerp(cur, target, 1 - Math.exp(-speed * dt));
           arr[i] = Math.abs(next - target) < 0.001 ? target : next;
-          const x = (key.x + key.width / 2 - cx) * UNIT;
-          const z = (key.y + key.height / 2 - cz) * UNIT;
-          dummy.position.set(x, 0.36 + arr[i], z);
+          const t = keyTransforms[i];
+          dummy.position.set(t.x * UNIT, stemY + arr[i], t.z * UNIT);
+          dummy.rotation.set(0, t.rotY, 0);
+          dummy.scale.set(1, stemScaleY, 1);
           dummy.updateMatrix();
           stemRef.current.setMatrixAt(i, dummy.matrix);
           dirty = true;
@@ -109,7 +132,7 @@ export function SwitchesAndStabsLayer({
     }
 
     // Per-key RGB animation (skips buffer upload when off)
-    const t = state.clock.elapsedTime;
+    const time = state.clock.elapsedTime;
     const nowMs = performance.now();
     const { perKeyMode, perKeyColor, perKeyBrightness } = config.rgb;
     const isOff = perKeyMode === 'off' || perKeyBrightness <= 0.01;
@@ -117,13 +140,14 @@ export function SwitchesAndStabsLayer({
     if (ledRef.current && (!isOff || ledRef.current.userData.lastRgbOff !== true)) {
       for (let i = 0; i < count; i++) {
         const key = keys[i];
+        const wx = keyTransforms[i].x;
         if (isOff) {
           tmpColor.set('#22262E');
         } else if (perKeyMode === 'rainbow') {
-          const hue = ((key.x / Math.max(1, totalWidth)) * 0.8 + t * 0.18) % 1;
-          tmpColor.setHSL(hue, 0.9, 0.56 * perKeyBrightness + 0.12);
+          const hue = ((wx / Math.max(1, totalWidth) + 0.5) * 0.8 + time * 0.18) % 1;
+          tmpColor.setHSL((hue + 1) % 1, 0.9, 0.56 * perKeyBrightness + 0.12);
         } else if (perKeyMode === 'breathing') {
-          const pulse = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 2.2));
+          const pulse = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(time * 2.2));
           tmpColor.set(perKeyColor).multiplyScalar(pulse * perKeyBrightness * 1.45);
         } else if (perKeyMode === 'reactive') {
           const last = keyStateBus.lastPressedTime.get(key.code) ?? -99999;
@@ -149,10 +173,10 @@ export function SwitchesAndStabsLayer({
   const wireColor = config.stabilizers === 'stock' ? '#D6DCE3' : '#B8A068';
 
   return (
-    <group ref={groupRef} position={[0, 0.38, 0]}>
+    <group ref={groupRef} position={[0, baseY, 0]}>
       {/* Bottom Housings */}
       <instancedMesh ref={bottomRef} args={[undefined, undefined, count]} castShadow receiveShadow>
-        <boxGeometry args={[0.56, 0.18, 0.56]} />
+        <boxGeometry args={[0.56, 0.16, 0.56]} />
         <meshStandardMaterial
           color={sw.housingBottomColor}
           roughness={0.42}
@@ -196,15 +220,15 @@ export function SwitchesAndStabsLayer({
 
       {/* Stabilizer Assemblies */}
       {stabilizedKeys.map((k) => {
-        const kx = (k.x + k.width / 2 - cx) * UNIT;
-        const kz = (k.y + k.height / 2 - cz) * UNIT;
+        const t = getKeyWorldTransform(k, sections);
         const isVert = k.stabOrientation === 'vertical';
         const span = isVert ? (k.height >= 2 ? 0.52 : 0.4) : k.width >= 6 ? 2.15 : 0.54;
         return (
           <group
             key={`stab_${k.code}`}
-            position={[kx, 0.14, kz]}
-            rotation={[0, isVert ? Math.PI / 2 : 0, 0]}
+            position={[t.x * UNIT, stabY, t.z * UNIT]}
+            rotation={[0, t.rotY + (isVert ? Math.PI / 2 : 0), 0]}
+            scale={[1, stabScaleY, 1]}
           >
             <mesh position={[-span, 0.04, 0]} castShadow>
               <boxGeometry args={[0.22, 0.22, 0.46]} />

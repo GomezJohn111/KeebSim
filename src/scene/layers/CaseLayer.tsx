@@ -2,23 +2,69 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CASE_MATERIALS } from '../../data/catalog';
-import { KeyboardConfig } from '../../types/keyboard';
-import { getCaseFrameGeometry, getRoundedSlabGeometry } from '../geometries';
+import { KeyboardConfig, LayoutGeometry, LayoutSection } from '../../types/keyboard';
+import {
+  getAliceCaseFrameGeometry,
+  getAliceSlabGeometry,
+  getCaseFrameGeometry,
+  getRoundedSlabGeometry,
+} from '../geometries';
 import { getBrushedMetalRoughnessMap, getWoodTexture } from '../textures';
 
 interface CaseLayerProps {
   config: KeyboardConfig;
-  totalWidth: number;
-  totalDepth: number;
+  layout: LayoutGeometry;
   bottomOffset: number;
   topOffset: number;
   xray: boolean;
 }
 
+function TrrsCable({ left, right, y }: { left: LayoutSection; right: LayoutSection; y: number }) {
+  const cableData = useMemo(() => {
+    const getRearInner = (sec: LayoutSection, side: 'left' | 'right') => {
+      const lx = side === 'left' ? sec.width / 2 + 0.14 : -sec.width / 2 - 0.14;
+      const lz = -sec.depth / 2 + 0.55;
+      const cos = Math.cos(sec.yaw);
+      const sin = Math.sin(sec.yaw);
+      return new THREE.Vector3(
+        sec.offsetX + lx * cos + lz * sin,
+        y,
+        sec.offsetZ - lx * sin + lz * cos
+      );
+    };
+    const p0 = getRearInner(left, 'left');
+    const p3 = getRearInner(right, 'right');
+    const midX = (p0.x + p3.x) / 2;
+    const minZ = Math.min(p0.z, p3.z);
+    const curve = new THREE.CatmullRomCurve3([
+      p0,
+      new THREE.Vector3(p0.x + 0.65, y - 0.04, minZ - 0.55),
+      new THREE.Vector3(midX, y - 0.07, minZ - 0.92),
+      new THREE.Vector3(p3.x - 0.65, y - 0.04, minZ - 0.55),
+      p3,
+    ]);
+    const tube = new THREE.TubeGeometry(curve, 32, 0.055, 8, false);
+    return { tube, p0, p3 };
+  }, [left, right, y]);
+
+  return (
+    <group>
+      <mesh geometry={cableData.tube} castShadow receiveShadow>
+        <meshStandardMaterial color="#2C3038" roughness={0.78} metalness={0.08} />
+      </mesh>
+      {[cableData.p0, cableData.p3].map((pt, i) => (
+        <mesh key={i} position={[pt.x, pt.y, pt.z]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.095, 0.095, 0.24, 12]} />
+          <meshStandardMaterial color="#A3AAB5" metalness={0.88} roughness={0.24} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export function CaseLayer({
   config,
-  totalWidth,
-  totalDepth,
+  layout,
   bottomOffset,
   topOffset,
   xray,
@@ -27,31 +73,48 @@ export function CaseLayer({
   const topRef = useRef<THREE.Group>(null);
   const underglowMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
-  const outerW = totalWidth + 0.96;
-  const outerD = totalDepth + 0.96;
-  const innerW = totalWidth + 0.14;
-  const innerD = totalDepth + 0.14;
+  const isLowProfile = config.formFactor === 'low-profile';
+  const bezelPad = isLowProfile ? 0.31 : 0.48;
+  const innerPad = 0.07;
 
-  const baseGeom = useMemo(
-    () => getRoundedSlabGeometry(outerW, outerD, 0.42, 0.34),
-    [outerW, outerD]
-  );
-  const lowerWallGeom = useMemo(
-    () => getCaseFrameGeometry(outerW, outerD, innerW, innerD, 0.32, 0.34),
-    [outerW, outerD, innerW, innerD]
-  );
-  const acrylicSheetGeom = useMemo(
-    () => getCaseFrameGeometry(outerW, outerD, innerW, innerD, 0.15, 0.34),
-    [outerW, outerD, innerW, innerD]
-  );
-  const topBezelGeom = useMemo(
-    () => getCaseFrameGeometry(outerW + 0.02, outerD + 0.02, innerW - 0.02, innerD - 0.02, 0.42, 0.34),
-    [outerW, outerD, innerW, innerD]
-  );
-  const underglowGeom = useMemo(
-    () => getRoundedSlabGeometry(outerW + 0.08, outerD + 0.08, 0.11, 0.36),
-    [outerW, outerD]
-  );
+  // Vertical stack dimensions (calibrated flush with keycaps & switches)
+  const dims = isLowProfile
+    ? {
+        baseH: 0.24,
+        baseY: -0.08,
+        wallH: 0.26,
+        wallY: 0.18,
+        acrylicH: 0.09,
+        acrylicYs: [0.01, 0.1, 0.19],
+        topH: 0.22,
+        topY: 0.39,
+        cavityY: 0.185,
+        weightY: -0.33,
+        feetY: -0.355,
+        usbY: -0.17,
+        underglowY: -0.22,
+        underglowH: 0.08,
+        mountY: -0.01,
+        breakY: -0.23,
+      }
+    : {
+        baseH: 0.45,
+        baseY: -0.08,
+        wallH: 0.38,
+        wallY: 0.3,
+        acrylicH: 0.16,
+        acrylicYs: [0.08, 0.24, 0.4],
+        topH: 0.44,
+        topY: 0.74,
+        cavityY: 0.345,
+        weightY: -0.54,
+        feetY: -0.565,
+        usbY: -0.18,
+        underglowY: -0.34,
+        underglowH: 0.11,
+        mountY: 0.02,
+        breakY: -0.45,
+      };
 
   const matSpec = CASE_MATERIALS.find((m) => m.id === config.case.material) ?? CASE_MATERIALS[0];
   const woodTex = useMemo(
@@ -81,7 +144,45 @@ export function CaseLayer({
   const topOpacity = xray ? 0.2 : matSpec.opacity;
   const bottomOpacity = xray ? 0.28 : matSpec.opacity;
 
+  // Alice unibody chevron geometries
+  const aliceGeoms = useMemo(() => {
+    if (!layout.isAlice) return null;
+    const outerPad = bezelPad;
+    return {
+      base: getAliceSlabGeometry(outerPad, dims.baseH),
+      wall: getAliceCaseFrameGeometry(outerPad, innerPad, dims.wallH),
+      acrylic: getAliceCaseFrameGeometry(outerPad, innerPad, dims.acrylicH),
+      top: getAliceCaseFrameGeometry(outerPad + 0.01, innerPad - 0.01, dims.topH),
+      cavity: getAliceSlabGeometry(innerPad - 0.04, 0.015),
+      underglow: getAliceSlabGeometry(outerPad + 0.04, dims.underglowH),
+    };
+  }, [layout.isAlice, bezelPad, innerPad, dims.baseH, dims.wallH, dims.acrylicH, dims.topH, dims.underglowH]);
+
+  // Standard / Compact / Split per-section geometries
+  const sectionGeoms = useMemo(() => {
+    if (layout.isAlice) return [];
+    return layout.sections.map((sec) => {
+      const outerW = sec.width + bezelPad * 2;
+      const outerD = sec.depth + bezelPad * 2;
+      const innerW = sec.width + innerPad * 2;
+      const innerD = sec.depth + innerPad * 2;
+      return {
+        sec,
+        outerW,
+        outerD,
+        innerW,
+        innerD,
+        base: getRoundedSlabGeometry(outerW, outerD, dims.baseH, 0.34),
+        wall: getCaseFrameGeometry(outerW, outerD, innerW, innerD, dims.wallH, 0.34),
+        acrylic: getCaseFrameGeometry(outerW, outerD, innerW, innerD, dims.acrylicH, 0.34),
+        top: getCaseFrameGeometry(outerW + 0.02, outerD + 0.02, innerW - 0.02, innerD - 0.02, dims.topH, 0.34),
+        underglow: getRoundedSlabGeometry(outerW + 0.08, outerD + 0.08, dims.underglowH, 0.36),
+      };
+    });
+  }, [layout.isAlice, layout.sections, bezelPad, innerPad, dims.baseH, dims.wallH, dims.acrylicH, dims.topH, dims.underglowH]);
+
   const tmpColor = useMemo(() => new THREE.Color(), []);
+  const underglowMatsRef = useRef<Array<THREE.MeshStandardMaterial | null>>([]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -96,56 +197,39 @@ export function CaseLayer({
     if (topRef.current) {
       topRef.current.position.y = THREE.MathUtils.lerp(
         topRef.current.position.y,
-        0.5 + topOffset,
+        dims.topY + topOffset,
         lerpSpeed
       );
     }
-    if (underglowMatRef.current) {
+
+    const targets = [underglowMatRef.current, ...underglowMatsRef.current].filter(
+      (m): m is THREE.MeshStandardMaterial => Boolean(m)
+    );
+    if (targets.length > 0) {
       const { underglowMode, underglowColor, underglowBrightness } = config.rgb;
-      if (underglowMode === 'off' || underglowBrightness <= 0.01) {
-        underglowMatRef.current.emissiveIntensity = 0;
-        underglowMatRef.current.opacity = 0;
-      } else {
-        const t = state.clock.elapsedTime;
-        let intensity = underglowBrightness * 2.0;
-        if (underglowMode === 'breathing') {
-          intensity *= 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.2));
-        }
-        if (underglowMode === 'rainbow') {
-          tmpColor.setHSL((t * 0.14) % 1, 0.85, 0.62);
+      for (const mat of targets) {
+        if (underglowMode === 'off' || underglowBrightness <= 0.01) {
+          mat.emissiveIntensity = 0;
+          mat.opacity = 0;
         } else {
-          tmpColor.set(underglowColor);
+          const t = state.clock.elapsedTime;
+          let intensity = underglowBrightness * 2.0;
+          if (underglowMode === 'breathing') {
+            intensity *= 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.2));
+          }
+          if (underglowMode === 'rainbow') {
+            tmpColor.setHSL((t * 0.14) % 1, 0.85, 0.62);
+          } else {
+            tmpColor.set(underglowColor);
+          }
+          mat.emissive.copy(tmpColor);
+          mat.color.copy(tmpColor);
+          mat.emissiveIntensity = intensity;
+          mat.opacity = 0.88;
         }
-        underglowMatRef.current.emissive.copy(tmpColor);
-        underglowMatRef.current.color.copy(tmpColor);
-        underglowMatRef.current.emissiveIntensity = intensity;
-        underglowMatRef.current.opacity = 0.88;
       }
     }
   });
-
-  const standoffPositions = useMemo(() => {
-    const sx = innerW / 2 - 0.16;
-    const sz = innerD / 2 - 0.16;
-    if (config.case.mount === 'gasket') {
-      return [
-        [-sx + 1.8, -sz], [0, -sz], [sx - 1.8, -sz],
-        [-sx + 1.8, sz], [0, sz], [sx - 1.8, sz],
-        [-sx, 0], [sx, 0],
-      ];
-    }
-    return [
-      [-sx + 0.9, -sz + 0.3], [0, -sz + 0.3], [sx - 0.9, -sz + 0.3],
-      [-sx + 0.9, sz - 0.3], [0, sz - 0.3], [sx - 0.9, sz - 0.3],
-    ];
-  }, [innerW, innerD, config.case.mount]);
-
-  const feetPositions: Array<[number, number]> = [
-    [-outerW / 2 + 0.95, -outerD / 2 + 0.72],
-    [outerW / 2 - 0.95, -outerD / 2 + 0.72],
-    [-outerW / 2 + 0.95, outerD / 2 - 0.72],
-    [outerW / 2 - 0.95, outerD / 2 - 0.72],
-  ];
 
   const renderCaseMaterial = (opacity: number, depthWrite = true) =>
     isPC || isAcrylic ? (
@@ -172,107 +256,246 @@ export function CaseLayer({
       />
     );
 
-  return (
-    <group>
-      {/* Bottom Housing */}
-      <group ref={bottomRef} position={[0, 0, 0]}>
-        <mesh geometry={baseGeom} castShadow receiveShadow position={[0, -0.1, 0]}>
-          {renderCaseMaterial(bottomOpacity)}
-        </mesh>
-
-        {/* Lower wall cavity (stacked sheets for Acrylic!) */}
-        {isAcrylic ? (
-          [0.06, 0.22, 0.38].map((ly, idx) => (
-            <mesh key={idx} geometry={acrylicSheetGeom} castShadow receiveShadow position={[0, ly, 0]}>
-              <meshPhysicalMaterial
-                color={idx === 1 ? '#FFFFFF' : config.case.color}
-                roughness={idx === 1 ? 0.48 : 0.18}
-                clearcoat={0.5}
-                transparent
-                opacity={xray ? 0.22 : idx === 1 ? 0.58 : 0.72}
-                depthWrite={!xray}
-              />
-            </mesh>
-          ))
-        ) : (
-          <mesh geometry={lowerWallGeom} castShadow receiveShadow position={[0, 0.22, 0]}>
+  if (layout.isAlice && aliceGeoms) {
+    return (
+      <group>
+        <group ref={bottomRef} position={[0, 0, 0]}>
+          <mesh geometry={aliceGeoms.base} castShadow receiveShadow position={[0, dims.baseY, 0]}>
             {renderCaseMaterial(bottomOpacity)}
           </mesh>
-        )}
 
-        {/* Machined brass rear bottom weight */}
-        <mesh position={[0, -0.535, -0.35]} castShadow receiveShadow>
-          <boxGeometry args={[outerW * 0.44, 0.06, outerD * 0.36]} />
-          <meshStandardMaterial color="#C8A559" metalness={0.92} roughness={0.22} />
-        </mesh>
+          {isAcrylic ? (
+            dims.acrylicYs.map((ly, idx) => (
+              <mesh key={idx} geometry={aliceGeoms.acrylic} castShadow receiveShadow position={[0, ly, 0]}>
+                <meshPhysicalMaterial
+                  color={idx === 1 ? '#FFFFFF' : config.case.color}
+                  roughness={idx === 1 ? 0.48 : 0.18}
+                  clearcoat={0.5}
+                  transparent
+                  opacity={xray ? 0.22 : idx === 1 ? 0.58 : 0.72}
+                  depthWrite={!xray}
+                />
+              </mesh>
+            ))
+          ) : (
+            <mesh geometry={aliceGeoms.wall} castShadow receiveShadow position={[0, dims.wallY, 0]}>
+              {renderCaseMaterial(bottomOpacity)}
+            </mesh>
+          )}
 
-        {/* 4 Silicone Rubber Feet */}
-        {feetPositions.map(([fx, fz], i) => (
-          <mesh key={i} position={[fx, -0.56, fz]} receiveShadow>
-            <boxGeometry args={[0.92, 0.07, 0.28]} />
-            <meshStandardMaterial color="#25282E" roughness={0.92} metalness={0} />
+          {/* Machined brass center accent weight */}
+          <mesh position={[0, dims.weightY, -0.35]} castShadow receiveShadow>
+            <boxGeometry args={[5.8, 0.055, 2.2]} />
+            <meshStandardMaterial color="#C8A559" metalness={0.92} roughness={0.22} />
           </mesh>
-        ))}
 
-        {/* Rear recessed USB-C port frame */}
-        <group position={[-outerW * 0.28, -0.18, -outerD / 2 - 0.02]}>
-          <mesh>
-            <boxGeometry args={[0.68, 0.26, 0.1]} />
-            <meshStandardMaterial color="#1E2025" metalness={0.6} roughness={0.4} />
-          </mesh>
-          <mesh position={[0, 0, -0.02]}>
-            <boxGeometry args={[0.42, 0.11, 0.08]} />
-            <meshStandardMaterial color="#9BA3B0" metalness={0.9} roughness={0.22} />
-          </mesh>
-        </group>
-
-        {/* Mount hardware detail */}
-        {standoffPositions.map(([x, z], i) => (
-          <mesh key={i} position={[x, 0.02, z]}>
-            {config.case.mount === 'gasket' ? (
-              <boxGeometry args={[0.95, 0.1, 0.16]} />
-            ) : (
-              <cylinderGeometry args={[0.1, 0.1, 0.2, 12]} />
-            )}
-            <meshStandardMaterial
-              color={config.case.mount === 'gasket' ? '#363A42' : '#CFA958'}
-              metalness={config.case.mount === 'gasket' ? 0.05 : 0.88}
-              roughness={config.case.mount === 'gasket' ? 0.85 : 0.25}
-            />
-          </mesh>
-        ))}
-
-        {/* Case Underglow RGB Diffuser Strip */}
-        <mesh geometry={underglowGeom} position={[0, -0.34, 0]}>
-          <meshStandardMaterial
-            ref={underglowMatRef}
-            color="#7DD3FC"
-            emissive="#7DD3FC"
-            emissiveIntensity={0}
-            transparent
-            opacity={0}
-            toneMapped={false}
-          />
-        </mesh>
-      </group>
-
-      {/* Top Bezel Frame */}
-      <group ref={topRef} position={[0, 0.5, 0]}>
-        <mesh geometry={topBezelGeom} castShadow={!xray} receiveShadow>
-          {renderCaseMaterial(topOpacity, !xray)}
-        </mesh>
-        {config.mods.forceBreak &&
-          [
-            [-outerW / 2 + 0.35, -outerD / 2 + 0.35],
-            [outerW / 2 - 0.35, -outerD / 2 + 0.35],
-            [-outerW / 2 + 0.35, outerD / 2 - 0.35],
-            [outerW / 2 - 0.35, outerD / 2 - 0.35],
+          {/* 4 corner rubber feet */}
+          {[
+            [-7.4, -1.2],
+            [7.4, -1.2],
+            [-6.8, 2.2],
+            [6.8, 2.2],
           ].map(([fx, fz], i) => (
-            <mesh key={i} position={[fx, -0.45, fz]}>
-              <boxGeometry args={[0.26, 0.04, 0.26]} />
-              <meshStandardMaterial color="#E07A5F" roughness={0.85} />
+            <mesh key={i} position={[fx, dims.feetY, fz]} receiveShadow>
+              <boxGeometry args={[0.92, 0.07, 0.28]} />
+              <meshStandardMaterial color="#25282E" roughness={0.92} metalness={0} />
             </mesh>
           ))}
+
+          {/* Rear center USB-C port frame */}
+          <group position={[0, dims.usbY, -3.55 - bezelPad]}>
+            <mesh>
+              <boxGeometry args={[0.68, isLowProfile ? 0.16 : 0.26, 0.1]} />
+              <meshStandardMaterial color="#1E2025" metalness={0.6} roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 0, -0.02]}>
+              <boxGeometry args={[0.42, isLowProfile ? 0.08 : 0.11, 0.08]} />
+              <meshStandardMaterial color="#9BA3B0" metalness={0.9} roughness={0.22} />
+            </mesh>
+          </group>
+
+          {/* Underglow diffuser */}
+          <mesh geometry={aliceGeoms.underglow} position={[0, dims.underglowY, 0]}>
+            <meshStandardMaterial
+              ref={underglowMatRef}
+              color="#7DD3FC"
+              emissive="#7DD3FC"
+              emissiveIntensity={0}
+              transparent
+              opacity={0}
+              toneMapped={false}
+            />
+          </mesh>
+
+          {/* Dark recessed keywell floor */}
+          {!isTranslucentCase && (
+            <mesh geometry={aliceGeoms.cavity} position={[0, dims.cavityY, 0]} receiveShadow>
+              <meshStandardMaterial color="#16181D" roughness={0.95} metalness={0} />
+            </mesh>
+          )}
+        </group>
+
+        <group ref={topRef} position={[0, dims.topY, 0]}>
+          <mesh geometry={aliceGeoms.top} castShadow={!xray} receiveShadow>
+            {renderCaseMaterial(topOpacity, !xray)}
+          </mesh>
+        </group>
+      </group>
+    );
+  }
+
+  return (
+    <group>
+      {/* Bottom Housing(s) */}
+      <group ref={bottomRef} position={[0, 0, 0]}>
+        {sectionGeoms.map(({ sec, outerW, outerD, innerW, innerD, base, wall, acrylic, underglow }, secIdx) => {
+          const sx = innerW / 2 - 0.16;
+          const sz = innerD / 2 - 0.16;
+          const standoffPositions =
+            config.case.mount === 'gasket'
+              ? [
+                  [-sx + Math.min(1.4, sx * 0.45), -sz],
+                  [0, -sz],
+                  [sx - Math.min(1.4, sx * 0.45), -sz],
+                  [-sx + Math.min(1.4, sx * 0.45), sz],
+                  [0, sz],
+                  [sx - Math.min(1.4, sx * 0.45), sz],
+                ]
+              : [
+                  [-sx + 0.65, -sz + 0.25],
+                  [sx - 0.65, -sz + 0.25],
+                  [-sx + 0.65, sz - 0.25],
+                  [sx - 0.65, sz - 0.25],
+                ];
+
+          const feetInsetX = Math.min(0.95, outerW * 0.22);
+          const feetPositions: Array<[number, number]> = [
+            [-outerW / 2 + feetInsetX, -outerD / 2 + 0.65],
+            [outerW / 2 - feetInsetX, -outerD / 2 + 0.65],
+            [-outerW / 2 + feetInsetX, outerD / 2 - 0.65],
+            [outerW / 2 - feetInsetX, outerD / 2 - 0.65],
+          ];
+
+          return (
+            <group key={sec.id} position={[sec.offsetX, 0, sec.offsetZ]} rotation={[0, sec.yaw, 0]}>
+              <mesh geometry={base} castShadow receiveShadow position={[0, dims.baseY, 0]}>
+                {renderCaseMaterial(bottomOpacity)}
+              </mesh>
+
+              {isAcrylic ? (
+                dims.acrylicYs.map((ly, idx) => (
+                  <mesh key={idx} geometry={acrylic} castShadow receiveShadow position={[0, ly, 0]}>
+                    <meshPhysicalMaterial
+                      color={idx === 1 ? '#FFFFFF' : config.case.color}
+                      roughness={idx === 1 ? 0.48 : 0.18}
+                      clearcoat={0.5}
+                      transparent
+                      opacity={xray ? 0.22 : idx === 1 ? 0.58 : 0.72}
+                      depthWrite={!xray}
+                    />
+                  </mesh>
+                ))
+              ) : (
+                <mesh geometry={wall} castShadow receiveShadow position={[0, dims.wallY, 0]}>
+                  {renderCaseMaterial(bottomOpacity)}
+                </mesh>
+              )}
+
+              {/* Machined brass rear bottom weight */}
+              <mesh position={[0, dims.weightY, -0.25]} castShadow receiveShadow>
+                <boxGeometry args={[outerW * 0.44, 0.055, outerD * 0.36]} />
+                <meshStandardMaterial color="#C8A559" metalness={0.92} roughness={0.22} />
+              </mesh>
+
+              {/* 4 Silicone Rubber Feet */}
+              {feetPositions.map(([fx, fz], i) => (
+                <mesh key={i} position={[fx, dims.feetY, fz]} receiveShadow>
+                  <boxGeometry args={[Math.min(0.92, outerW * 0.18), 0.07, 0.28]} />
+                  <meshStandardMaterial color="#25282E" roughness={0.92} metalness={0} />
+                </mesh>
+              ))}
+
+              {/* Rear recessed USB-C port frame */}
+              <group position={[-outerW * 0.22, dims.usbY, -outerD / 2 - 0.02]}>
+                <mesh>
+                  <boxGeometry args={[0.68, isLowProfile ? 0.16 : 0.26, 0.1]} />
+                  <meshStandardMaterial color="#1E2025" metalness={0.6} roughness={0.4} />
+                </mesh>
+                <mesh position={[0, 0, -0.02]}>
+                  <boxGeometry args={[0.42, isLowProfile ? 0.08 : 0.11, 0.08]} />
+                  <meshStandardMaterial color="#9BA3B0" metalness={0.9} roughness={0.22} />
+                </mesh>
+              </group>
+
+              {/* Mount hardware detail */}
+              {standoffPositions.map(([x, z], i) => (
+                <mesh key={i} position={[x, dims.mountY, z]}>
+                  {config.case.mount === 'gasket' ? (
+                    <boxGeometry args={[0.82, 0.08, 0.14]} />
+                  ) : (
+                    <cylinderGeometry args={[0.09, 0.09, isLowProfile ? 0.12 : 0.18, 12]} />
+                  )}
+                  <meshStandardMaterial
+                    color={config.case.mount === 'gasket' ? '#363A42' : '#CFA958'}
+                    metalness={config.case.mount === 'gasket' ? 0.05 : 0.88}
+                    roughness={config.case.mount === 'gasket' ? 0.85 : 0.25}
+                  />
+                </mesh>
+              ))}
+
+              {/* Case Underglow RGB Diffuser Strip */}
+              <mesh geometry={underglow} position={[0, dims.underglowY, 0]}>
+                <meshStandardMaterial
+                  ref={(el) => {
+                    underglowMatsRef.current[secIdx] = el;
+                  }}
+                  color="#7DD3FC"
+                  emissive="#7DD3FC"
+                  emissiveIntensity={0}
+                  transparent
+                  opacity={0}
+                  toneMapped={false}
+                />
+              </mesh>
+
+              {/* Subtle dark recessed keywell floor */}
+              {!isTranslucentCase && (
+                <mesh position={[0, dims.cavityY, 0]} receiveShadow rotation={[-Math.PI / 2, 0, 0]}>
+                  <planeGeometry args={[innerW - 0.06, innerD - 0.06]} />
+                  <meshStandardMaterial color="#16181D" roughness={0.95} metalness={0} />
+                </mesh>
+              )}
+            </group>
+          );
+        })}
+
+        {/* Braided TRRS interconnect cable for 2-piece split keyboards */}
+        {layout.isSplit && layout.sections.length === 2 && (
+          <TrrsCable left={layout.sections[0]} right={layout.sections[1]} y={dims.usbY} />
+        )}
+      </group>
+
+      {/* Top Bezel Frame(s) */}
+      <group ref={topRef} position={[0, dims.topY, 0]}>
+        {sectionGeoms.map(({ sec, outerW, outerD, top }) => (
+          <group key={sec.id} position={[sec.offsetX, 0, sec.offsetZ]} rotation={[0, sec.yaw, 0]}>
+            <mesh geometry={top} castShadow={!xray} receiveShadow>
+              {renderCaseMaterial(topOpacity, !xray)}
+            </mesh>
+            {config.mods.forceBreak &&
+              [
+                [-outerW / 2 + 0.35, -outerD / 2 + 0.35],
+                [outerW / 2 - 0.35, -outerD / 2 + 0.35],
+                [-outerW / 2 + 0.35, outerD / 2 - 0.35],
+                [outerW / 2 - 0.35, outerD / 2 - 0.35],
+              ].map(([fx, fz], i) => (
+                <mesh key={i} position={[fx, dims.breakY, fz]}>
+                  <boxGeometry args={[0.24, 0.035, 0.24]} />
+                  <meshStandardMaterial color="#E07A5F" roughness={0.85} />
+                </mesh>
+              ))}
+          </group>
+        ))}
       </group>
     </group>
   );

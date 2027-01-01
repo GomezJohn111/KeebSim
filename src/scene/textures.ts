@@ -243,9 +243,9 @@ export function getKeycapLegendTexture(
   if (cached) return cached;
 
   const aspect = Math.max(0.75, Math.min(4.5, widthU / heightU));
-  const w = Math.round(192 * aspect);
-  const h = 192;
-  const [c, ctx] = makeCanvas(Math.min(w, 512), h);
+  const w = Math.round(256 * aspect);
+  const h = 256;
+  const [c, ctx] = makeCanvas(Math.min(w, 640), h);
   const cw = c.width;
   const ch = c.height;
 

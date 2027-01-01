@@ -1,4 +1,11 @@
-import { ArtisanId, DeskmatMaterial, KeycapProfile, LayoutId, StabilizerMod } from '../types/keyboard';
+import {
+  ArtisanId,
+  DeskmatMaterial,
+  KeycapProfile,
+  LayoutId,
+  StabilizerMod,
+  SwitchSpec,
+} from '../types/keyboard';
 
 export function SwitchIsoSvg({
   topColor,
@@ -6,40 +13,259 @@ export function SwitchIsoSvg({
   stemColor,
   opacity = 1,
   size = 54,
+  isBox = false,
+  isLowProfile = false,
 }: {
   topColor: string;
   bottomColor: string;
   stemColor: string;
   opacity?: number;
   size?: number;
+  isBox?: boolean;
+  isLowProfile?: boolean;
 }) {
+  const ySquash = isLowProfile ? 0.68 : 1;
+  const yOffset = isLowProfile ? 13 : 0;
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
       {/* Ground shadow */}
-      <ellipse cx="32" cy="54" rx="18" ry="6" fill="rgba(17,24,39,0.08)" />
-      {/* Bottom housing */}
-      <g opacity={opacity}>
-        <path d="M12 32L32 43L52 32L52 43L32 54L12 43Z" fill={bottomColor} stroke="#1F2937" strokeWidth="1.2" strokeLinejoin="round" />
-        {/* Top housing */}
-        <path d="M12 24L32 13L52 24L32 35Z" fill={topColor} stroke="#1F2937" strokeWidth="1.2" strokeLinejoin="round" />
-        <path d="M12 24L32 35L32 43L12 32Z" fill={topColor} stroke="#1F2937" strokeWidth="1.2" strokeLinejoin="round" />
-        <path d="M52 24L32 35L32 43L52 32Z" fill={bottomColor} stroke="#1F2937" strokeWidth="1.2" strokeLinejoin="round" />
-        {/* Inner highlight rim */}
-        <path d="M18 24L32 16.5L46 24L32 31.5Z" fill="rgba(255,255,255,0.16)" stroke="rgba(31,41,55,0.35)" strokeWidth="0.9" />
+      <ellipse cx="32" cy="55" rx="18" ry="5.5" fill="rgba(17,24,39,0.08)" />
+      {/* Brass bottom contact pins */}
+      <path d="M27 51V57.5" stroke="#D4AF6A" strokeWidth="2.1" strokeLinecap="round" />
+      <path d="M36 51V56.8" stroke="#C59E55" strokeWidth="2.1" strokeLinecap="round" />
+      <g transform={`translate(0 ${yOffset}) scale(1 ${ySquash})`}>
+        <g opacity={opacity}>
+          {/* Bottom housing */}
+          <path d="M12 31L32 42L52 31L52 42L32 53L12 42Z" fill={bottomColor} stroke="#1F2937" strokeWidth="1.2" strokeLinejoin="round" />
+          {/* Right bottom shade */}
+          <path d="M32 42L52 31L52 42L32 53Z" fill="rgba(0,0,0,0.12)" />
+          {/* Top housing */}
+          <path d="M12 24L32 13L52 24L32 35Z" fill={topColor} stroke="#1F2937" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M12 24L32 35L32 42L12 31Z" fill={topColor} stroke="#1F2937" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M52 24L32 35L32 42L52 31Z" fill={bottomColor} stroke="#1F2937" strokeWidth="1.2" strokeLinejoin="round" />
+          {/* Inner chamfer highlight */}
+          <path d="M17.5 24L32 16L46.5 24L32 32Z" fill="rgba(255,255,255,0.2)" stroke="rgba(31,41,55,0.34)" strokeWidth="0.9" />
+        </g>
+        {/* Front LED diffuser lens window */}
+        <path d="M21 31.5L27 34.8L27 37.2L21 33.9Z" fill="rgba(255,255,255,0.68)" stroke="rgba(31,41,55,0.35)" strokeWidth="0.7" />
+        {/* Side latch clips */}
+        <path d="M18.5 34.5L21.5 36.2L21.5 41.5L18.5 39.8Z" fill="#1F2937" opacity="0.32" />
+        <path d="M45.5 34.5L42.5 36.2L42.5 41.5L45.5 39.8Z" fill="#1F2937" opacity="0.32" />
+        {/* Optional Kailh Box dustproof stem wall */}
+        {isBox && (
+          <path d="M24.5 19.5L32 15.5L39.5 19.5L39.5 25.5L32 29.5L24.5 25.5Z" fill="none" stroke={stemColor} strokeWidth="2.1" strokeLinejoin="round" opacity="0.88" />
+        )}
+        {/* Stem collar */}
+        <path d="M26.5 20.5L32 17.5L37.5 20.5L37.5 25L32 28L26.5 25Z" fill={stemColor} stroke="#1F2937" strokeWidth="1.05" strokeLinejoin="round" />
+        {/* Bold MX "+" cross stem top */}
+        <path d="M27.8 15.5L30.8 14L30.8 10.6L33.2 10.6L33.2 14L36.2 15.5L36.2 17.9L33.2 19.4L33.2 22.8L30.8 22.8L30.8 19.4L27.8 17.9Z" fill={stemColor} stroke="#1F2937" strokeWidth="1.05" strokeLinejoin="round" />
       </g>
-      {/* Side latch tabs */}
-      <path d="M21 37L24 39L24 44L21 42Z" fill="#1F2937" opacity="0.28" />
-      <path d="M43 37L40 39L40 44L43 42Z" fill="#1F2937" opacity="0.28" />
-      {/* Stem collar */}
-      <path d="M26 20L32 17L38 20L38 25L32 28L26 25Z" fill={stemColor} stroke="#1F2937" strokeWidth="1.1" strokeLinejoin="round" />
-      {/* Cross stem top */}
-      <path d="M28.5 16L31 14.8L31 11.8L33 11.8L33 14.8L35.5 16L35.5 18L33 19.2L33 22L31 22L31 19.2L28.5 18Z" fill={stemColor} stroke="#1F2937" strokeWidth="1.05" strokeLinejoin="round" />
     </svg>
   );
 }
 
-export function LayoutIsoSvg({ layout, size = 58 }: { layout: LayoutId; size?: number }) {
-  const widthMap: Record<LayoutId, number> = {
+/**
+ * Interactive SVG Force-Travel Curve plotting 0–4.0mm vs 0–90gf.
+ */
+export function ForceCurveSvg({ spec }: { spec: SwitchSpec }) {
+  const W = 236;
+  const H = 68;
+  const padL = 24;
+  const padR = 10;
+  const padT = 10;
+  const padB = 16;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const maxMm = 4.0;
+  const maxG = 95;
+  const xOf = (mm: number) => padL + (Math.min(maxMm, mm) / maxMm) * plotW;
+  const yOf = (g: number) => padT + (1 - Math.min(maxG, Math.max(0, g)) / maxG) * plotH;
+
+  const pre = spec.preTravelMm;
+  const tot = spec.totalTravelMm;
+  const act = spec.actuationG;
+  const bot = spec.bottomOutG;
+  const startG = Math.max(24, act * 0.62);
+
+  let d = '';
+  let peakY = yOf(act);
+  if (spec.type === 'Tactile') {
+    const bumpMm = Math.max(0.55, pre * 0.52);
+    const bumpG = Math.min(maxG - 4, act + Math.max(10, spec.dsp.tactileBump * 22));
+    peakY = yOf(bumpG);
+    d = `M ${xOf(0)} ${yOf(startG)} Q ${xOf(bumpMm * 0.55)} ${yOf(bumpG + 4)} ${xOf(bumpMm)} ${yOf(bumpG)} Q ${xOf(bumpMm + 0.4)} ${yOf(act - 10)} ${xOf(pre)} ${yOf(act)} L ${xOf(tot)} ${yOf(bot)}`;
+  } else if (spec.type === 'Clicky') {
+    const clickMm = Math.max(0.7, pre - 0.15);
+    const peakG = Math.min(maxG - 2, act + Math.max(12, spec.dsp.clickBar * 24));
+    peakY = yOf(peakG);
+    d = `M ${xOf(0)} ${yOf(startG)} Q ${xOf(clickMm * 0.7)} ${yOf(startG + 8)} ${xOf(clickMm)} ${yOf(peakG)} L ${xOf(pre)} ${yOf(Math.max(26, act - 12))} L ${xOf(tot)} ${yOf(bot)}`;
+  } else if (spec.type === 'Silent') {
+    // Soft cushioned linear ramp
+    d = `M ${xOf(0)} ${yOf(startG)} L ${xOf(tot - 0.35)} ${yOf(bot - 4)} Q ${xOf(tot - 0.1)} ${yOf(bot + 3)} ${xOf(tot)} ${yOf(Math.min(maxG - 2, bot + 5))}`;
+  } else {
+    // Pure linear spring
+    d = `M ${xOf(0)} ${yOf(startG)} L ${xOf(tot)} ${yOf(bot)}`;
+  }
+
+  const areaD = `${d} L ${xOf(tot)} ${yOf(0)} L ${xOf(0)} ${yOf(0)} Z`;
+  const ax = xOf(pre);
+  const ay = yOf(act);
+  const strokeColor =
+    spec.type === 'Clicky'
+      ? '#0EA5E9'
+      : spec.type === 'Tactile'
+        ? '#F97316'
+        : spec.type === 'Silent'
+          ? '#64748B'
+          : 'var(--accent)';
+
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="w-full h-[64px] select-none"
+      role="img"
+      aria-label={`Force curve: ${act}g actuation at ${pre}mm, ${bot}g bottom-out at ${tot}mm`}
+    >
+      {/* Subtle horizontal grid */}
+      {[30, 60, 90].map((g) => (
+        <g key={g}>
+          <line
+            x1={padL}
+            y1={yOf(g)}
+            x2={W - padR}
+            y2={yOf(g)}
+            stroke="currentColor"
+            strokeOpacity={0.08}
+            strokeDasharray="2 3"
+          />
+          <text
+            x={padL - 4}
+            y={yOf(g) + 3}
+            textAnchor="end"
+            fontSize="7.5"
+            fill="currentColor"
+            fillOpacity={0.42}
+            fontFamily="SF Mono, JetBrains Mono, monospace"
+          >
+            {g}
+          </text>
+        </g>
+      ))}
+      {/* Travel axis ticks */}
+      {[0, 2, 4].map((mm) => (
+        <text
+          key={mm}
+          x={xOf(mm)}
+          y={H - 3}
+          textAnchor="middle"
+          fontSize="7.5"
+          fill="currentColor"
+          fillOpacity={0.42}
+          fontFamily="SF Mono, JetBrains Mono, monospace"
+        >
+          {mm}mm
+        </text>
+      ))}
+      {/* Actuation dashed guide */}
+      <line
+        x1={ax}
+        y1={padT}
+        x2={ax}
+        y2={yOf(0)}
+        stroke="var(--accent)"
+        strokeOpacity={0.38}
+        strokeDasharray="2 2"
+      />
+      {/* Area under force curve */}
+      <path d={areaD} fill={strokeColor} fillOpacity={0.12} />
+      {/* Force curve line */}
+      <path d={d} fill="none" stroke={strokeColor} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Actuation marker dot */}
+      <circle cx={ax} cy={ay} r="3.2" fill="var(--accent)" stroke="var(--surface-solid)" strokeWidth="1.2" />
+      <text
+        x={Math.min(W - padR - 2, ax + 5)}
+        y={Math.max(12, Math.min(peakY, ay) - 2)}
+        fontSize="7.5"
+        fontWeight="600"
+        fill="var(--accent)"
+        fontFamily="SF Mono, JetBrains Mono, monospace"
+      >
+        {act}g
+      </text>
+    </svg>
+  );
+}
+
+export function LayoutIsoSvg({ layout, size = 54 }: { layout: LayoutId; size?: number }) {
+  if (layout === 'split-ergo') {
+    return (
+      <svg width={size} height={size * 0.72} viewBox="0 0 64 46" fill="none" aria-hidden="true">
+        <path d="M24 14C29 9 35 9 40 14" stroke="#6B7280" strokeWidth="1.5" strokeLinecap="round" />
+        <g transform="translate(17 24) rotate(-10)">
+          <rect x="-11" y="-9" width="22" height="19" rx="3.5" fill="#F1F3F5" stroke="#1F2937" strokeWidth="1.15" />
+          <rect x="-8" y="-6" width="16" height="10" rx="1.5" fill="#D8DDE4" />
+          <rect x="-2" y="5.5" width="10" height="2.5" rx="1" fill="#8C97A6" />
+        </g>
+        <g transform="translate(47 24) rotate(10)">
+          <rect x="-11" y="-9" width="22" height="19" rx="3.5" fill="#F1F3F5" stroke="#1F2937" strokeWidth="1.15" />
+          <rect x="-8" y="-6" width="16" height="10" rx="1.5" fill="#D8DDE4" />
+          <rect x="-8" y="5.5" width="10" height="2.5" rx="1" fill="#8C97A6" />
+        </g>
+      </svg>
+    );
+  }
+  if (layout === 'split-65') {
+    return (
+      <svg width={size} height={size * 0.72} viewBox="0 0 64 46" fill="none" aria-hidden="true">
+        <path d="M26 14C30 9 34 9 38 14" stroke="#6B7280" strokeWidth="1.5" strokeLinecap="round" />
+        <g transform="translate(16 24) rotate(-5)">
+          <rect x="-12" y="-9" width="23" height="19" rx="3" fill="#F1F3F5" stroke="#1F2937" strokeWidth="1.15" />
+          <rect x="-9" y="-6" width="17" height="13" rx="1.2" fill="#D8DDE4" />
+        </g>
+        <g transform="translate(46 24) rotate(5)">
+          <rect x="-13" y="-9" width="27" height="19" rx="3" fill="#F1F3F5" stroke="#1F2937" strokeWidth="1.15" />
+          <rect x="-10" y="-6" width="21" height="13" rx="1.2" fill="#D8DDE4" />
+        </g>
+      </svg>
+    );
+  }
+  if (layout === 'alice') {
+    return (
+      <svg width={size} height={size * 0.72} viewBox="0 0 64 46" fill="none" aria-hidden="true">
+        <path d="M32 10L57 16L54 36L32 30L10 36L7 16Z" fill="#CBD2DA" stroke="#1F2937" strokeWidth="1.1" strokeLinejoin="round" />
+        <path d="M32 8L57 14L54 34L32 28L10 34L7 14Z" fill="#F1F3F5" stroke="#1F2937" strokeWidth="1.15" strokeLinejoin="round" />
+        <path d="M12 17L29 13L29 24L13 28Z" fill="#D8DDE4" />
+        <path d="M52 17L35 13L35 24L51 28Z" fill="#D8DDE4" />
+      </svg>
+    );
+  }
+  if (layout === 'macropad') {
+    return (
+      <svg width={size} height={size * 0.72} viewBox="0 0 64 46" fill="none" aria-hidden="true">
+        <rect x="21" y="10" width="22" height="29" rx="4" fill="#CBD2DA" stroke="#1F2937" strokeWidth="1.15" />
+        <rect x="21" y="7" width="22" height="29" rx="4" fill="#F1F3F5" stroke="#1F2937" strokeWidth="1.15" />
+        <circle cx="38" cy="12" r="2.6" fill="#C8A559" stroke="#1F2937" strokeWidth="0.9" />
+        <rect x="24.5" y="17" width="15" height="15" rx="1.5" fill="#D8DDE4" />
+      </svg>
+    );
+  }
+  if (layout === 'ortho') {
+    return (
+      <svg width={size} height={size * 0.72} viewBox="0 0 64 46" fill="none" aria-hidden="true">
+        <rect x="13" y="14" width="38" height="21" rx="3.5" fill="#CBD2DA" stroke="#1F2937" strokeWidth="1.15" />
+        <rect x="13" y="11" width="38" height="21" rx="3.5" fill="#F1F3F5" stroke="#1F2937" strokeWidth="1.15" />
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
+          [0, 1, 2, 3].map((r) => (
+            <rect key={`${c}_${r}`} x={16 + c * 4.1} y={14 + r * 4} width="3.1" height="3" rx="0.6" fill="#CFD6DE" />
+          ))
+        )}
+      </svg>
+    );
+  }
+
+  const widthMap: Partial<Record<LayoutId, number>> = {
+    '40': 32,
     '60': 38,
     '65': 42,
     '75': 44,
@@ -47,11 +273,11 @@ export function LayoutIsoSvg({ layout, size = 58 }: { layout: LayoutId; size?: n
     '96': 52,
     '100': 56,
   };
-  const w = widthMap[layout];
+  const w = widthMap[layout] ?? 42;
   const x = (64 - w) / 2;
   const hasFRow = layout === '75' || layout === 'tkl' || layout === '96' || layout === '100';
   const hasNumpad = layout === '96' || layout === '100';
-  const h = hasFRow ? 24 : 20;
+  const h = layout === '40' ? 16 : hasFRow ? 24 : 20;
   const y = 32 - h / 2;
 
   return (
@@ -143,11 +369,14 @@ export function KeycapProfileIsoSvg({ profile, size = 46 }: { profile: KeycapPro
     oem: 'M12 35L17 14L47 17L52 35Z',
     sa: 'M12 36L19 9C27 12 37 12 45 9L52 36Z',
     xda: 'M11 33L16 19L48 19L53 33Z',
+    'low-profile': 'M10 34L14 26L50 26L54 34Z',
   };
   return (
     <svg width={size} height={size * 0.76} viewBox="0 0 64 46" fill="none" aria-hidden="true">
       <path d={paths[profile]} fill="#E9ECEF" stroke="#1F2937" strokeWidth="1.4" strokeLinejoin="round" />
-      <path d="M18 19C26 22 38 22 46 19" stroke="#1F2937" strokeWidth="1" strokeOpacity="0.4" />
+      {profile !== 'low-profile' && (
+        <path d="M18 19C26 22 38 22 46 19" stroke="#1F2937" strokeWidth="1" strokeOpacity="0.4" />
+      )}
     </svg>
   );
 }

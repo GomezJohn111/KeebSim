@@ -51,7 +51,7 @@ export function BottomBar() {
   return (
     <div
       className={`hidden md:flex fixed bottom-4 right-4 z-20 justify-center pointer-events-none transition-all duration-300 ${
-        sidebarCollapsed ? 'left-4' : 'left-[360px]'
+        sidebarCollapsed ? 'left-4' : 'left-[376px]'
       }`}
     >
       <div className="pointer-events-auto hig-material rounded-full px-3 py-2 flex items-center gap-3.5 max-w-[680px] w-full">

@@ -164,6 +164,7 @@ const F_ROW_EXPLODED: RawKey[] = [
 function centerKeys(
   keys: KeyDef[],
   id: LayoutId,
+  category: LayoutGeometry['category'] = 'Standard',
   knobRaw?: { x: number; y: number }
 ): LayoutGeometry {
   let maxX = 0;
@@ -171,20 +172,139 @@ function centerKeys(
   for (const k of keys) {
     maxX = Math.max(maxX, k.x + k.width);
     maxY = Math.max(maxY, k.y + k.height);
+    k.section = 0;
   }
   const cx = maxX / 2;
   const cy = maxY / 2;
+  const localKnob = knobRaw ? { x: knobRaw.x - cx, y: knobRaw.y - cy } : undefined;
   return {
     id,
+    category,
+    isSplit: false,
     keys,
     totalWidth: maxX,
     totalDepth: maxY,
-    knobPos: knobRaw ? { x: knobRaw.x - cx, y: knobRaw.y - cy } : undefined,
+    sections: [
+      {
+        id: 'main',
+        offsetX: 0,
+        offsetZ: 0,
+        yaw: 0,
+        width: maxX,
+        depth: maxY,
+        knobPos: localKnob,
+      },
+    ],
+    knobPos: localKnob,
   };
+}
+
+/**
+ * Computes world XZ center and Y rotation of a key belonging to a layout section.
+ * Matches Three.js right-handed +Y rotation convention.
+ */
+export function getKeyWorldTransform(
+  key: KeyDef,
+  sections: LayoutGeometry['sections']
+): { x: number; z: number; rotY: number } {
+  const sec = sections[key.section ?? 0] ?? sections[0];
+  const lx = key.x + key.width / 2 - sec.width / 2;
+  const lz = key.y + key.height / 2 - sec.depth / 2;
+  const cos = Math.cos(sec.yaw);
+  const sin = Math.sin(sec.yaw);
+  return {
+    x: sec.offsetX + lx * cos + lz * sin,
+    z: sec.offsetZ - lx * sin + lz * cos,
+    rotY: sec.yaw + (key.rotY ?? 0),
+  };
+}
+
+function tagSection(keys: KeyDef[], section: number): KeyDef[] {
+  for (const k of keys) k.section = section;
+  return keys;
 }
 
 export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeometry {
   switch (layoutId) {
+    case '40': {
+      const keys = [
+        ...buildRow(
+          [
+            ['Escape', 'ESC', 1, { zone: 'accent' }],
+            ['KeyQ', 'Q'],
+            ['KeyW', 'W'],
+            ['KeyE', 'E'],
+            ['KeyR', 'R'],
+            ['KeyT', 'T'],
+            ['KeyY', 'Y'],
+            ['KeyU', 'U'],
+            ['KeyI', 'I'],
+            ['KeyO', 'O'],
+            ['KeyP', 'P'],
+            ['Backspace', 'BKSP', 1.75, { zone: 'modifier', stab: false }],
+          ],
+          0,
+          0,
+          0
+        ),
+        ...buildRow(
+          [
+            ['Tab', 'TAB', 1.25, { zone: 'modifier' }],
+            ['KeyA', 'A'],
+            ['KeyS', 'S'],
+            ['KeyD', 'D'],
+            ['KeyF', 'F'],
+            ['KeyG', 'G'],
+            ['KeyH', 'H'],
+            ['KeyJ', 'J'],
+            ['KeyK', 'K'],
+            ['KeyL', 'L'],
+            ['Semicolon', ';', 1, { subLabel: ':' }],
+            ['Enter', 'ENTER', 1.5, { zone: 'accent', stab: false }],
+          ],
+          0,
+          1,
+          1
+        ),
+        ...buildRow(
+          [
+            ['ShiftLeft', 'SHIFT', 1.75, { zone: 'modifier', stab: false }],
+            ['KeyZ', 'Z'],
+            ['KeyX', 'X'],
+            ['KeyC', 'C'],
+            ['KeyV', 'V'],
+            ['KeyB', 'B'],
+            ['KeyN', 'N'],
+            ['KeyM', 'M'],
+            ['Comma', ',', 1, { subLabel: '<' }],
+            ['Period', '.', 1, { subLabel: '>' }],
+            ['ShiftRight', 'SHIFT', 1, { zone: 'modifier' }],
+            ['ArrowUp', '▲', 1, { zone: 'accent' }],
+          ],
+          0,
+          2,
+          2
+        ),
+        ...buildRow(
+          [
+            ['ControlLeft', 'CTRL', 1.25, { zone: 'modifier' }],
+            ['MetaLeft', 'WIN', 1, { zone: 'modifier' }],
+            ['AltLeft', 'ALT', 1.25, { zone: 'modifier' }],
+            ['SpaceLeft', '', 2.25, { zone: 'space', stab: true }],
+            ['Space', '', 2.75, { zone: 'space', stab: true }],
+            ['MetaRight', 'FN', 1.25, { zone: 'modifier' }],
+            ['ArrowLeft', '◀', 1, { zone: 'accent' }],
+            ['ArrowDown', '▼', 1, { zone: 'accent' }],
+            ['ArrowRight', '▶', 1, { zone: 'accent' }],
+          ],
+          0,
+          3,
+          3
+        ),
+      ];
+      return centerKeys(keys, '40', 'Compact');
+    }
+
     case '60': {
       const keys = [
         ...buildRow(
@@ -253,7 +373,7 @@ export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeo
         ...buildRow([...SHIFT_ROW_COMPACT, ['End', 'END', 1, { zone: 'modifier' }]], 0, 4.15, 3),
         ...buildRow(BOTTOM_ROW_COMPACT, 0, 5.15, 4),
       ];
-      return centerKeys(keys, '75', hasKnob ? { x: 15.5, y: 0.5 } : undefined);
+      return centerKeys(keys, '75', 'Standard', hasKnob ? { x: 15.5, y: 0.5 } : undefined);
     }
 
     case 'tkl': {
@@ -501,19 +621,666 @@ export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeo
       ];
       return centerKeys(keys, '100');
     }
+
+    case 'ortho': {
+      const keys = [
+        ...buildRow(
+          [
+            ['Escape', 'ESC', 1, { zone: 'accent' }],
+            ['Digit1', '1', 1, { subLabel: '!' }],
+            ['Digit2', '2', 1, { subLabel: '@' }],
+            ['Digit3', '3', 1, { subLabel: '#' }],
+            ['Digit4', '4', 1, { subLabel: '$' }],
+            ['Digit5', '5', 1, { subLabel: '%' }],
+            ['Digit6', '6', 1, { subLabel: '^' }],
+            ['Digit7', '7', 1, { subLabel: '&' }],
+            ['Digit8', '8', 1, { subLabel: '*' }],
+            ['Digit9', '9', 1, { subLabel: '(' }],
+            ['Digit0', '0', 1, { subLabel: ')' }],
+            ['Backspace', 'BKSP', 1, { zone: 'modifier' }],
+          ],
+          0,
+          0,
+          0
+        ),
+        ...buildRow(
+          [
+            ['Tab', 'TAB', 1, { zone: 'modifier' }],
+            ['KeyQ', 'Q'],
+            ['KeyW', 'W'],
+            ['KeyE', 'E'],
+            ['KeyR', 'R'],
+            ['KeyT', 'T'],
+            ['KeyY', 'Y'],
+            ['KeyU', 'U'],
+            ['KeyI', 'I'],
+            ['KeyO', 'O'],
+            ['KeyP', 'P'],
+            ['Delete', 'DEL', 1, { zone: 'modifier' }],
+          ],
+          0,
+          1,
+          1
+        ),
+        ...buildRow(
+          [
+            ['CapsLock', 'CAPS', 1, { zone: 'modifier' }],
+            ['KeyA', 'A'],
+            ['KeyS', 'S'],
+            ['KeyD', 'D'],
+            ['KeyF', 'F'],
+            ['KeyG', 'G'],
+            ['KeyH', 'H'],
+            ['KeyJ', 'J'],
+            ['KeyK', 'K'],
+            ['KeyL', 'L'],
+            ['Semicolon', ';', 1, { subLabel: ':' }],
+            ['Enter', 'ENT', 1, { zone: 'accent' }],
+          ],
+          0,
+          2,
+          2
+        ),
+        ...buildRow(
+          [
+            ['ShiftLeft', 'SHFT', 1, { zone: 'modifier' }],
+            ['KeyZ', 'Z'],
+            ['KeyX', 'X'],
+            ['KeyC', 'C'],
+            ['KeyV', 'V'],
+            ['KeyB', 'B'],
+            ['KeyN', 'N'],
+            ['KeyM', 'M'],
+            ['Comma', ',', 1, { subLabel: '<' }],
+            ['Period', '.', 1, { subLabel: '>' }],
+            ['Slash', '/', 1, { subLabel: '?' }],
+            ['ShiftRight', 'SHFT', 1, { zone: 'modifier' }],
+          ],
+          0,
+          3,
+          3
+        ),
+        ...buildRow(
+          [
+            ['ControlLeft', 'CTRL', 1, { zone: 'modifier' }],
+            ['MetaLeft', 'WIN', 1, { zone: 'modifier' }],
+            ['AltLeft', 'ALT', 1, { zone: 'modifier' }],
+            ['AltRight', 'FN', 1, { zone: 'modifier' }],
+            ['MetaRight', 'LWR', 1, { zone: 'modifier' }],
+            ['Space', '', 2, { zone: 'space', stab: true }],
+            ['ContextMenu', 'RSE', 1, { zone: 'modifier' }],
+            ['ArrowLeft', '◀', 1, { zone: 'accent' }],
+            ['ArrowDown', '▼', 1, { zone: 'accent' }],
+            ['ArrowUp', '▲', 1, { zone: 'accent' }],
+            ['ArrowRight', '▶', 1, { zone: 'accent' }],
+          ],
+          0,
+          4,
+          4
+        ),
+      ];
+      return centerKeys(keys, 'ortho', 'Compact');
+    }
+
+    case 'macropad': {
+      const keys = [
+        ...buildRow(
+          [
+            ['NumLock', 'NUM', 1, { zone: 'modifier' }],
+            ['NumpadDivide', '/', 1, { zone: 'modifier' }],
+            ['NumpadMultiply', '*', 1, { zone: 'modifier' }],
+          ],
+          0,
+          0,
+          0
+        ),
+        ...buildRow(
+          [
+            ['Numpad7', '7'],
+            ['Numpad8', '8'],
+            ['Numpad9', '9'],
+            ['NumpadSubtract', '-', 1, { zone: 'modifier' }],
+          ],
+          0,
+          1,
+          1
+        ),
+        ...buildRow(
+          [
+            ['Numpad4', '4'],
+            ['Numpad5', '5'],
+            ['Numpad6', '6'],
+            ['NumpadAdd', '+', 1, { height: 2, zone: 'modifier', stab: true, stabOrientation: 'vertical' }],
+          ],
+          0,
+          2,
+          2
+        ),
+        ...buildRow(
+          [
+            ['Numpad1', '1'],
+            ['Numpad2', '2'],
+            ['Numpad3', '3'],
+          ],
+          0,
+          3,
+          3
+        ),
+        ...buildRow(
+          [
+            ['Numpad0', '0', 2, { stab: true }],
+            ['NumpadDecimal', '.'],
+            ['NumpadEnter', 'ENT', 1, { zone: 'accent' }],
+          ],
+          0,
+          4,
+          4
+        ),
+      ];
+      // Explicitly preserve full 4.0 x 5.0 footprint (knob occupies row 0, col 3)
+      const cx = 2.0;
+      const cy = 2.5;
+      const knobPos = { x: 3.5 - cx, y: 0.5 - cy };
+      for (const k of keys) k.section = 0;
+      return {
+        id: 'macropad',
+        category: 'Compact',
+        isSplit: false,
+        keys,
+        totalWidth: 4.0,
+        totalDepth: 5.0,
+        sections: [{ id: 'main', offsetX: 0, offsetZ: 0, yaw: 0, width: 4.0, depth: 5.0, knobPos }],
+        knobPos,
+      };
+    }
+
+    case 'alice': {
+      const leftKeys = tagSection(
+        [
+          ...buildRow(
+            [
+              ['Escape', 'ESC', 1, { zone: 'accent' }],
+              ['Digit1', '1', 1, { subLabel: '!' }],
+              ['Digit2', '2', 1, { subLabel: '@' }],
+              ['Digit3', '3', 1, { subLabel: '#' }],
+              ['Digit4', '4', 1, { subLabel: '$' }],
+              ['Digit5', '5', 1, { subLabel: '%' }],
+              ['Digit6', '6', 1, { subLabel: '^' }],
+            ],
+            0,
+            0,
+            0
+          ),
+          ...buildRow(
+            [
+              ['Tab', 'TAB', 1.5, { zone: 'modifier' }],
+              ['KeyQ', 'Q'],
+              ['KeyW', 'W'],
+              ['KeyE', 'E'],
+              ['KeyR', 'R'],
+              ['KeyT', 'T'],
+            ],
+            0,
+            1,
+            1
+          ),
+          ...buildRow(
+            [
+              ['CapsLock', 'CAPS', 1.75, { zone: 'modifier' }],
+              ['KeyA', 'A'],
+              ['KeyS', 'S'],
+              ['KeyD', 'D'],
+              ['KeyF', 'F'],
+              ['KeyG', 'G'],
+            ],
+            0,
+            2,
+            2
+          ),
+          ...buildRow(
+            [
+              ['ShiftLeft', 'SHIFT', 2.25, { zone: 'modifier', stab: true }],
+              ['KeyZ', 'Z'],
+              ['KeyX', 'X'],
+              ['KeyC', 'C'],
+              ['KeyV', 'V'],
+              ['KeyB', 'B'],
+            ],
+            0,
+            3,
+            3
+          ),
+          ...buildRow(
+            [
+              ['ControlLeft', 'CTRL', 1.25, { zone: 'modifier' }],
+              ['MetaLeft', 'WIN', 1.25, { zone: 'modifier' }],
+              ['AltLeft', 'ALT', 1.25, { zone: 'modifier' }],
+              ['SpaceLeft', '', 2.25, { zone: 'space', stab: true }],
+              ['MetaRight', 'FN', 1, { zone: 'modifier' }],
+            ],
+            0,
+            4,
+            4
+          ),
+        ],
+        0
+      );
+
+      const rightKeys = tagSection(
+        [
+          ...buildRow(
+            [
+              ['Digit7', '7', 1, { subLabel: '&' }],
+              ['Digit8', '8', 1, { subLabel: '*' }],
+              ['Digit9', '9', 1, { subLabel: '(' }],
+              ['Digit0', '0', 1, { subLabel: ')' }],
+              ['Minus', '-', 1, { subLabel: '_' }],
+              ['Equal', '=', 1, { subLabel: '+' }],
+              ['Backspace', 'BKSP', 2, { zone: 'modifier', stab: true }],
+            ],
+            0.5,
+            0,
+            0
+          ),
+          ...buildRow(
+            [
+              ['KeyY', 'Y'],
+              ['KeyU', 'U'],
+              ['KeyI', 'I'],
+              ['KeyO', 'O'],
+              ['KeyP', 'P'],
+              ['BracketLeft', '[', 1, { subLabel: '{' }],
+              ['BracketRight', ']', 1, { subLabel: '}' }],
+              ['Backslash', '\\', 1.5, { subLabel: '|', zone: 'modifier' }],
+            ],
+            0,
+            1,
+            1
+          ),
+          ...buildRow(
+            [
+              ['KeyH', 'H'],
+              ['KeyJ', 'J'],
+              ['KeyK', 'K'],
+              ['KeyL', 'L'],
+              ['Semicolon', ';', 1, { subLabel: ':' }],
+              ['Quote', "'", 1, { subLabel: '"' }],
+              ['Enter', 'ENTER', 2.25, { zone: 'accent', stab: true }],
+            ],
+            0.25,
+            2,
+            2
+          ),
+          ...buildRow(
+            [
+              ['KeyN', 'N'],
+              ['KeyM', 'M'],
+              ['Comma', ',', 1, { subLabel: '<' }],
+              ['Period', '.', 1, { subLabel: '>' }],
+              ['Slash', '/', 1, { subLabel: '?' }],
+              ['ShiftRight', 'SHIFT', 1.75, { zone: 'modifier', stab: false }],
+              ['ArrowUp', '▲', 1, { zone: 'accent' }],
+            ],
+            0.75,
+            3,
+            3
+          ),
+          ...buildRow(
+            [
+              ['Space', '', 2.75, { zone: 'space', stab: true }],
+              ['AltRight', 'ALT', 1.25, { zone: 'modifier' }],
+              ['ControlRight', 'CTRL', 1.25, { zone: 'modifier' }],
+              ['ArrowLeft', '◀', 1, { zone: 'accent' }],
+              ['ArrowDown', '▼', 1, { zone: 'accent' }],
+              ['ArrowRight', '▶', 1, { zone: 'accent' }],
+            ],
+            0.25,
+            4,
+            4
+          ),
+        ],
+        1
+      );
+
+      return {
+        id: 'alice',
+        category: 'Ergonomic',
+        isSplit: false,
+        isAlice: true,
+        keys: [...leftKeys, ...rightKeys],
+        totalWidth: 18.0,
+        totalDepth: 6.3,
+        sections: [
+          { id: 'left', offsetX: -5.01, offsetZ: 0, yaw: 0.16, width: 7.25, depth: 5.0 },
+          { id: 'right', offsetX: 4.39, offsetZ: 0, yaw: -0.16, width: 8.5, depth: 5.0 },
+        ],
+      };
+    }
+
+    case 'split-65': {
+      const leftKeys = tagSection(
+        [
+          ...buildRow(
+            [
+              ['Escape', 'ESC', 1, { zone: 'accent' }],
+              ['Digit1', '1', 1, { subLabel: '!' }],
+              ['Digit2', '2', 1, { subLabel: '@' }],
+              ['Digit3', '3', 1, { subLabel: '#' }],
+              ['Digit4', '4', 1, { subLabel: '$' }],
+              ['Digit5', '5', 1, { subLabel: '%' }],
+              ['Digit6', '6', 1, { subLabel: '^' }],
+            ],
+            0,
+            0,
+            0
+          ),
+          ...buildRow(
+            [
+              ['Tab', 'TAB', 1.5, { zone: 'modifier' }],
+              ['KeyQ', 'Q'],
+              ['KeyW', 'W'],
+              ['KeyE', 'E'],
+              ['KeyR', 'R'],
+              ['KeyT', 'T'],
+            ],
+            0,
+            1,
+            1
+          ),
+          ...buildRow(
+            [
+              ['CapsLock', 'CAPS', 1.75, { zone: 'modifier' }],
+              ['KeyA', 'A'],
+              ['KeyS', 'S'],
+              ['KeyD', 'D'],
+              ['KeyF', 'F'],
+              ['KeyG', 'G'],
+            ],
+            0,
+            2,
+            2
+          ),
+          ...buildRow(
+            [
+              ['ShiftLeft', 'SHIFT', 2.25, { zone: 'modifier', stab: true }],
+              ['KeyZ', 'Z'],
+              ['KeyX', 'X'],
+              ['KeyC', 'C'],
+              ['KeyV', 'V'],
+              ['KeyB', 'B'],
+            ],
+            0,
+            3,
+            3
+          ),
+          ...buildRow(
+            [
+              ['ControlLeft', 'CTRL', 1.25, { zone: 'modifier' }],
+              ['MetaLeft', 'WIN', 1.25, { zone: 'modifier' }],
+              ['AltLeft', 'ALT', 1.25, { zone: 'modifier' }],
+              ['SpaceLeft', '', 2.25, { zone: 'space', stab: true }],
+              ['MetaRight', 'FN', 1.25, { zone: 'modifier' }],
+            ],
+            0,
+            4,
+            4
+          ),
+        ],
+        0
+      );
+
+      const rightKeys = tagSection(
+        [
+          ...buildRow(
+            [
+              ['Digit7', '7', 1, { subLabel: '&' }],
+              ['Digit8', '8', 1, { subLabel: '*' }],
+              ['Digit9', '9', 1, { subLabel: '(' }],
+              ['Digit0', '0', 1, { subLabel: ')' }],
+              ['Minus', '-', 1, { subLabel: '_' }],
+              ['Equal', '=', 1, { subLabel: '+' }],
+              ['Backspace', 'BKSP', 2, { zone: 'modifier', stab: true }],
+              ['Home', 'HOME', 1, { zone: 'modifier' }],
+            ],
+            0.5,
+            0,
+            0
+          ),
+          ...buildRow(
+            [
+              ['KeyY', 'Y'],
+              ['KeyU', 'U'],
+              ['KeyI', 'I'],
+              ['KeyO', 'O'],
+              ['KeyP', 'P'],
+              ['BracketLeft', '[', 1, { subLabel: '{' }],
+              ['BracketRight', ']', 1, { subLabel: '}' }],
+              ['Backslash', '\\', 1.5, { subLabel: '|', zone: 'modifier' }],
+              ['PageUp', 'PGUP', 1, { zone: 'modifier' }],
+            ],
+            0,
+            1,
+            1
+          ),
+          ...buildRow(
+            [
+              ['KeyH', 'H'],
+              ['KeyJ', 'J'],
+              ['KeyK', 'K'],
+              ['KeyL', 'L'],
+              ['Semicolon', ';', 1, { subLabel: ':' }],
+              ['Quote', "'", 1, { subLabel: '"' }],
+              ['Enter', 'ENTER', 2.25, { zone: 'accent', stab: true }],
+              ['PageDown', 'PGDN', 1, { zone: 'modifier' }],
+            ],
+            0.25,
+            2,
+            2
+          ),
+          ...buildRow(
+            [
+              ['KeyN', 'N'],
+              ['KeyM', 'M'],
+              ['Comma', ',', 1, { subLabel: '<' }],
+              ['Period', '.', 1, { subLabel: '>' }],
+              ['Slash', '/', 1, { subLabel: '?' }],
+              ['ShiftRight', 'SHIFT', 1.75, { zone: 'modifier', stab: false }],
+              ['ArrowUp', '▲', 1, { zone: 'accent' }],
+              ['End', 'END', 1, { zone: 'modifier' }],
+            ],
+            0.75,
+            3,
+            3
+          ),
+          ...buildRow(
+            [
+              ['Space', '', 2.75, { zone: 'space', stab: true }],
+              ['AltRight', 'ALT', 1, { zone: 'modifier' }],
+              ['ContextMenu', 'FN', 1, { zone: 'modifier' }],
+              ['ControlRight', 'CTRL', 1.75, { zone: 'modifier', stab: false }],
+              ['ArrowLeft', '◀', 1, { zone: 'accent' }],
+              ['ArrowDown', '▼', 1, { zone: 'accent' }],
+              ['ArrowRight', '▶', 1, { zone: 'accent' }],
+            ],
+            0,
+            4,
+            4
+          ),
+        ],
+        1
+      );
+
+      return {
+        id: 'split-65',
+        category: 'Split',
+        isSplit: true,
+        keys: [...leftKeys, ...rightKeys],
+        totalWidth: 19.6,
+        totalDepth: 5.8,
+        sections: [
+          { id: 'left', offsetX: -5.8, offsetZ: 0, yaw: 0.08, width: 7.25, depth: 5.0 },
+          { id: 'right', offsetX: 4.8, offsetZ: 0, yaw: -0.08, width: 9.5, depth: 5.0 },
+        ],
+      };
+    }
+
+    case 'split-ergo': {
+      const leftStagger = [0.42, 0.34, 0.14, 0.0, 0.16, 0.28];
+      const rightStagger = [0.28, 0.16, 0.0, 0.14, 0.34, 0.42];
+
+      const leftGrid: Array<Array<[string, string, KeyZone?, string?]>> = [
+        [
+          ['Escape', 'ESC', 'accent'],
+          ['Digit1', '1', 'alpha', '!'],
+          ['Digit2', '2', 'alpha', '@'],
+          ['Digit3', '3', 'alpha', '#'],
+          ['Digit4', '4', 'alpha', '$'],
+          ['Digit5', '5', 'alpha', '%'],
+        ],
+        [
+          ['Tab', 'TAB', 'modifier'],
+          ['KeyQ', 'Q'],
+          ['KeyW', 'W'],
+          ['KeyE', 'E'],
+          ['KeyR', 'R'],
+          ['KeyT', 'T'],
+        ],
+        [
+          ['CapsLock', 'CAPS', 'modifier'],
+          ['KeyA', 'A'],
+          ['KeyS', 'S'],
+          ['KeyD', 'D'],
+          ['KeyF', 'F'],
+          ['KeyG', 'G'],
+        ],
+        [
+          ['ShiftLeft', 'SHFT', 'modifier'],
+          ['KeyZ', 'Z'],
+          ['KeyX', 'X'],
+          ['KeyC', 'C'],
+          ['KeyV', 'V'],
+          ['KeyB', 'B'],
+        ],
+      ];
+
+      const rightGrid: Array<Array<[string, string, KeyZone?, string?]>> = [
+        [
+          ['Digit6', '6', 'alpha', '^'],
+          ['Digit7', '7', 'alpha', '&'],
+          ['Digit8', '8', 'alpha', '*'],
+          ['Digit9', '9', 'alpha', '('],
+          ['Digit0', '0', 'alpha', ')'],
+          ['Backspace', 'BKSP', 'modifier'],
+        ],
+        [
+          ['KeyY', 'Y'],
+          ['KeyU', 'U'],
+          ['KeyI', 'I'],
+          ['KeyO', 'O'],
+          ['KeyP', 'P'],
+          ['Backslash', '\\', 'modifier', '|'],
+        ],
+        [
+          ['KeyH', 'H'],
+          ['KeyJ', 'J'],
+          ['KeyK', 'K'],
+          ['KeyL', 'L'],
+          ['Semicolon', ';', 'alpha', ':'],
+          ['Quote', "'", 'alpha', '"'],
+        ],
+        [
+          ['KeyN', 'N'],
+          ['KeyM', 'M'],
+          ['Comma', ',', 'alpha', '<'],
+          ['Period', '.', 'alpha', '>'],
+          ['Slash', '/', 'alpha', '?'],
+          ['ShiftRight', 'SHFT', 'modifier'],
+        ],
+      ];
+
+      const leftKeys: KeyDef[] = [];
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 6; c++) {
+          const [code, label, zone = 'alpha', subLabel] = leftGrid[r][c];
+          leftKeys.push({
+            code,
+            label,
+            subLabel,
+            x: c,
+            y: r + leftStagger[c],
+            width: 1,
+            height: 1,
+            row: r,
+            zone,
+            section: 0,
+          });
+        }
+      }
+      leftKeys.push(
+        { code: 'ControlLeft', label: 'CTRL', x: 1.5, y: 4.45, width: 1, height: 1, row: 4, zone: 'modifier', section: 0 },
+        { code: 'MetaLeft', label: 'CMD', x: 2.55, y: 4.45, width: 1, height: 1, row: 4, zone: 'modifier', section: 0 },
+        { code: 'AltLeft', label: 'LWR', x: 3.6, y: 4.45, width: 1, height: 1, row: 4, zone: 'modifier', section: 0 },
+        { code: 'SpaceLeft', label: '', x: 4.65, y: 4.4, width: 1.25, height: 1, row: 4, zone: 'space', section: 0 }
+      );
+
+      const rightKeys: KeyDef[] = [];
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 6; c++) {
+          const [code, label, zone = 'alpha', subLabel] = rightGrid[r][c];
+          rightKeys.push({
+            code,
+            label,
+            subLabel,
+            x: c,
+            y: r + rightStagger[c],
+            width: 1,
+            height: 1,
+            row: r,
+            zone,
+            section: 1,
+          });
+        }
+      }
+      rightKeys.push(
+        { code: 'Space', label: '', x: 0.1, y: 4.4, width: 1.25, height: 1, row: 4, zone: 'space', section: 1 },
+        { code: 'Enter', label: 'ENT', x: 1.4, y: 4.45, width: 1, height: 1, row: 4, zone: 'accent', section: 1 },
+        { code: 'AltRight', label: 'RSE', x: 2.45, y: 4.45, width: 1, height: 1, row: 4, zone: 'modifier', section: 1 },
+        { code: 'ControlRight', label: 'CTRL', x: 3.5, y: 4.45, width: 1, height: 1, row: 4, zone: 'modifier', section: 1 }
+      );
+
+      return {
+        id: 'split-ergo',
+        category: 'Split',
+        isSplit: true,
+        keys: [...leftKeys, ...rightKeys],
+        totalWidth: 16.4,
+        totalDepth: 6.1,
+        sections: [
+          { id: 'left', offsetX: -4.7, offsetZ: 0, yaw: 0.16, width: 6.0, depth: 5.45 },
+          { id: 'right', offsetX: 4.7, offsetZ: 0, yaw: -0.16, width: 6.0, depth: 5.45 },
+        ],
+      };
+    }
   }
 }
 
 export const LAYOUT_OPTIONS: Array<{
   id: LayoutId;
+  category: LayoutGeometry['category'];
   name: string;
   keyCount: string;
   description: string;
 }> = [
-  { id: '60', name: '60% Compact', keyCount: '61 keys', description: 'Minimal desk footprint, pure typing' },
-  { id: '65', name: '65% Enthusiast', keyCount: '68 keys', description: 'Arrows + nav column, compact width' },
-  { id: '75', name: '75% Exploded', keyCount: '83–84 keys', description: 'F-row, arrows & optional rotary knob' },
-  { id: 'tkl', name: 'TKL (80%)', keyCount: '87 keys', description: 'Classic tenkeyless tournament layout' },
-  { id: '96', name: '96% (1800)', keyCount: '100 keys', description: 'Full numpad in a tight compact frame' },
-  { id: '100', name: 'Full-Size (100%)', keyCount: '104 keys', description: 'Traditional ANSI board with numpad' },
+  { id: '60', category: 'Standard', name: '60% Compact', keyCount: '61 keys', description: 'Minimal desk footprint, pure typing' },
+  { id: '65', category: 'Standard', name: '65% Enthusiast', keyCount: '68 keys', description: 'Arrows + nav column, compact width' },
+  { id: '75', category: 'Standard', name: '75% Exploded', keyCount: '83–84 keys', description: 'F-row, arrows & optional rotary knob' },
+  { id: 'tkl', category: 'Standard', name: 'TKL (80%)', keyCount: '87 keys', description: 'Classic tenkeyless tournament layout' },
+  { id: '96', category: 'Standard', name: '96% (1800)', keyCount: '100 keys', description: 'Full numpad in a tight compact frame' },
+  { id: '100', category: 'Standard', name: 'Full-Size (100%)', keyCount: '104 keys', description: 'Traditional ANSI board with numpad' },
+  { id: '40', category: 'Compact', name: '40% Mini', keyCount: '45 keys', description: 'Split spacebars, layered minimal travel board' },
+  { id: 'ortho', category: 'Compact', name: 'Ortholinear 50%', keyCount: '59 keys', description: 'Straight column grid (Preonic / Planck style)' },
+  { id: 'macropad', category: 'Compact', name: 'NumPad & Knob', keyCount: '17 keys + knob', description: 'Dedicated numpad with fluted rotary encoder' },
+  { id: 'alice', category: 'Ergonomic', name: 'Alice / Arisu', keyCount: '65 keys', description: 'Sculpted chevron unibody with angled clusters' },
+  { id: 'split-65', category: 'Split', name: 'Split 65%', keyCount: '70 keys', description: 'Two angled halves with braided TRRS bridge' },
+  { id: 'split-ergo', category: 'Split', name: 'Split Ergo (Sofle)', keyCount: '56 keys', description: 'Columnar-staggered split with thumb clusters' },
 ];

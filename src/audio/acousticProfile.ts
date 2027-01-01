@@ -6,12 +6,18 @@ function clamp(v: number, min: number, max: number): number {
 }
 
 const LAYOUT_WEIGHT_MULT: Record<KeyboardConfig['layout'], number> = {
+  '40': 0.72,
   '60': 0.86,
   '65': 0.92,
   '75': 1.0,
   tkl: 1.12,
   '96': 1.18,
   '100': 1.28,
+  ortho: 0.78,
+  macropad: 0.42,
+  alice: 1.06,
+  'split-65': 0.96,
+  'split-ergo': 0.76,
 };
 
 const CASE_BASE_WEIGHT_G: Record<KeyboardConfig['case']['material'], number> = {
@@ -271,6 +277,20 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       midDb += 1.0;
       lowDb -= 0.8;
       break;
+    case 'low-profile':
+      pitchMult *= 1.04;
+      highDb += 0.9;
+      lowDb -= 1.0;
+      break;
+  }
+
+  // Low-profile chassis acoustics
+  if (config.formFactor === 'low-profile') {
+    pitchMult *= 1.05;
+    midDb += 1.2;
+    lowDb -= 0.8;
+    cavityDecayMs -= 22;
+    insights.push('Slim low-profile chassis creates tight, crisp short-travel resonance');
   }
 
   // Keycap material
@@ -389,11 +409,12 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
     clamp(480 * Math.pow(pitchMult, 1.8) + highDb * 16 - lowDb * 9, 210, 1380)
   );
 
+  const caseWeightMult = config.formFactor === 'low-profile' ? 0.62 : 1.0;
   const estimatedWeightG = Math.round(
-    CASE_BASE_WEIGHT_G[config.case.material] * LAYOUT_WEIGHT_MULT[config.layout] +
+    CASE_BASE_WEIGHT_G[config.case.material] * LAYOUT_WEIGHT_MULT[config.layout] * caseWeightMult +
       PLATE_WEIGHT_G[config.plate] +
       (config.mods.caseFoam === 'silicone' ? 240 : config.mods.caseFoam === 'eva' ? 45 : config.mods.caseFoam === 'poron' ? 35 : 0) +
-      (config.layout === '75' && config.hasKnob ? 45 : 0)
+      ((config.layout === '75' && config.hasKnob) || config.layout === 'macropad' ? 45 : 0)
   );
 
   return {

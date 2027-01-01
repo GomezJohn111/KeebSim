@@ -1,6 +1,6 @@
 import { computeAcousticProfile } from '../audio/acousticProfile';
 import { getSwitchById, PLATES } from '../data/catalog';
-import { getLayoutGeometry } from '../data/layouts';
+import { getKeyWorldTransform, getLayoutGeometry } from '../data/layouts';
 import { KeyboardConfig } from '../types/keyboard';
 
 export function renderSpecCardDataUrl(config: KeyboardConfig): string {
@@ -50,25 +50,50 @@ export function renderSpecCardDataUrl(config: KeyboardConfig): string {
   ctx.fillStyle = '#515154';
   ctx.font = '500 15px "SF Mono", "JetBrains Mono", monospace';
   ctx.fillText(
-    `~${profile.estimatedPeakHz} Hz · ${(profile.estimatedWeightG / 1000).toFixed(2)} kg · ${config.layout.toUpperCase()} ANSI`,
+    `~${profile.estimatedPeakHz} Hz · ${(profile.estimatedWeightG / 1000).toFixed(2)} kg · ${config.layout.toUpperCase()}${config.formFactor === 'low-profile' ? ' Low-Profile' : ''}`,
     316,
     207
   );
 
-  // Top-down colorway preview
+  // Top-down colorway preview (supports split & rotated ergonomic sections)
   const kbX = 88;
   const kbY = 258;
   const maxKbW = 540;
-  const u = Math.min(28, maxKbW / (layout.totalWidth + 1.2));
+  const maxKbH = 230;
+  const u = Math.min(28, maxKbW / (layout.totalWidth + 1.2), maxKbH / (layout.totalDepth + 1.2));
   const kbW = (layout.totalWidth + 0.8) * u;
   const kbH = (layout.totalDepth + 0.8) * u;
+  const centerX = kbX + kbW / 2;
+  const centerY = kbY + kbH / 2;
 
-  ctx.fillStyle = config.case.color;
-  roundRect(ctx, kbX, kbY, kbW, kbH, 14);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  if (!layout.isSplit) {
+    ctx.fillStyle = config.case.color;
+    roundRect(ctx, kbX, kbY, kbW, kbH, 14);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  } else {
+    for (const sec of layout.sections) {
+      ctx.save();
+      ctx.translate(centerX + sec.offsetX * u, centerY + sec.offsetZ * u);
+      ctx.rotate(-sec.yaw);
+      ctx.fillStyle = config.case.color;
+      roundRect(
+        ctx,
+        (-(sec.width + 0.5) / 2) * u,
+        (-(sec.depth + 0.5) / 2) * u,
+        (sec.width + 0.5) * u,
+        (sec.depth + 0.5) * u,
+        10
+      );
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   for (const k of layout.keys) {
     const custom = config.keycaps.perKeyColors[k.code];
@@ -81,16 +106,21 @@ export function renderSpecCardDataUrl(config: KeyboardConfig): string {
           : k.zone === 'modifier'
             ? config.keycaps.colors.modifier
             : config.keycaps.colors.alpha);
+    const t = getKeyWorldTransform(k, layout.sections);
+    ctx.save();
+    ctx.translate(centerX + t.x * u, centerY + t.z * u);
+    ctx.rotate(-t.rotY);
     ctx.fillStyle = fill;
     roundRect(
       ctx,
-      kbX + (k.x + 0.4) * u + 1,
-      kbY + (k.y + 0.4) * u + 1,
+      -(k.width * u - 2) / 2,
+      -(k.height * u - 2) / 2,
       k.width * u - 2,
       k.height * u - 2,
       3.5
     );
     ctx.fill();
+    ctx.restore();
   }
 
   // Acoustic Signature meters

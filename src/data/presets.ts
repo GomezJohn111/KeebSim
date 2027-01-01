@@ -14,6 +14,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
     tagline: 'Gasket · PC Plate · PE Pad · Alpaca',
     config: {
       name: 'Creamy Marble 75%',
+      formFactor: 'standard',
       layout: '75',
       hasKnob: true,
       case: {
@@ -72,6 +73,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
     tagline: 'Top Mount · Alu Plate · No Foam · NK Cream',
     config: {
       name: 'Clacky Alu 65%',
+      formFactor: 'standard',
       layout: '65',
       hasKnob: false,
       case: {
@@ -130,6 +132,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
     tagline: 'Walnut · POM · SA PBT · Boba U4T',
     config: {
       name: 'Deep Thock Wood 60%',
+      formFactor: 'standard',
       layout: '60',
       hasKnob: false,
       case: {
@@ -188,6 +191,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
     tagline: 'Poron · PC Plate · Silent Red',
     config: {
       name: 'Silent Office TKL',
+      formFactor: 'standard',
       layout: 'tkl',
       hasKnob: false,
       case: {
@@ -246,6 +250,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
     tagline: 'Tray Mount · Brass · Box Navy',
     config: {
       name: 'Vintage Clicky 100%',
+      formFactor: 'standard',
       layout: '100',
       hasKnob: false,
       case: {
@@ -304,6 +309,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
     tagline: 'Acrylic · FR4 · Oil King · Underglow',
     config: {
       name: 'Frosted RGB 96%',
+      formFactor: 'standard',
       layout: '96',
       hasKnob: false,
       case: {
@@ -353,6 +359,124 @@ export const BUILD_PRESETS: BuildPreset[] = [
       deskmat: {
         material: 'none',
         color: '#CFE0E8',
+      },
+    },
+  },
+  {
+    id: 'low-profile-75',
+    label: 'Lofree Slim 75%',
+    tagline: 'Low-Profile · Gasket · POM · Lofree Ghost',
+    config: {
+      name: 'Lofree Slim 75%',
+      formFactor: 'low-profile',
+      layout: '75',
+      hasKnob: true,
+      case: {
+        material: 'aluminum',
+        finish: 'anodized',
+        color: '#E4DAC6',
+        mount: 'gasket',
+      },
+      plate: 'pom',
+      mods: {
+        caseFoam: 'poron',
+        plateFoam: true,
+        peSwitchPad: true,
+        tapeModLayers: 1,
+        forceBreak: true,
+      },
+      switch: {
+        id: 'lofree-ghost',
+        lubed: true,
+        filmed: false,
+      },
+      stabilizers: 'lubed',
+      keycaps: {
+        profile: 'low-profile',
+        material: 'pbt',
+        colorwayId: 'bow',
+        colors: {
+          alpha: '#F5F5F2',
+          modifier: '#E5E6E3',
+          accent: '#1D1D1F',
+          space: '#F5F5F2',
+          legend: '#1D1D1F',
+        },
+        legendStyle: 'minimal',
+        osLegends: 'mac',
+        artisan: 'none',
+        perKeyColors: {},
+      },
+      rgb: {
+        perKeyMode: 'off',
+        perKeyColor: '#FFFFFF',
+        perKeyBrightness: 0.65,
+        underglowMode: 'off',
+        underglowColor: '#FFFFFF',
+        underglowBrightness: 0.4,
+      },
+      deskmat: {
+        material: 'none',
+        color: '#DCDCE0',
+      },
+    },
+  },
+  {
+    id: 'split-ergo-sofle',
+    label: 'Split Ergo Sofle',
+    tagline: 'Columnar Split · PC · FR4 · HMX Cloud',
+    config: {
+      name: 'Split Ergo Sofle',
+      formFactor: 'standard',
+      layout: 'split-ergo',
+      hasKnob: false,
+      case: {
+        material: 'polycarbonate',
+        finish: 'frosted',
+        color: '#DCE4EC',
+        mount: 'gasket',
+      },
+      plate: 'fr4',
+      mods: {
+        caseFoam: 'poron',
+        plateFoam: true,
+        peSwitchPad: true,
+        tapeModLayers: 2,
+        forceBreak: true,
+      },
+      switch: {
+        id: 'hmx-cloud',
+        lubed: true,
+        filmed: true,
+      },
+      stabilizers: 'holee',
+      keycaps: {
+        profile: 'xda',
+        material: 'pbt',
+        colorwayId: 'mizu',
+        colors: {
+          alpha: '#EEF4F8',
+          modifier: '#2F455C',
+          accent: '#8CC0DE',
+          space: '#8CC0DE',
+          legend: '#1F3042',
+        },
+        legendStyle: 'standard',
+        osLegends: 'mac',
+        artisan: 'none',
+        perKeyColors: {},
+      },
+      rgb: {
+        perKeyMode: 'off',
+        perKeyColor: '#8CC0DE',
+        perKeyBrightness: 0.7,
+        underglowMode: 'off',
+        underglowColor: '#8CC0DE',
+        underglowBrightness: 0.6,
+      },
+      deskmat: {
+        material: 'none',
+        color: '#DCDCE0',
       },
     },
   },

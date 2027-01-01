@@ -3,6 +3,7 @@ import {
   Camera,
   ChevronDown,
   Eye,
+  EyeOff,
   GitCompare,
   Info,
   Keyboard,
@@ -40,6 +41,7 @@ export function TopBar() {
   const theme = useKeyboardStore((s) => s.theme);
   const exploded = useKeyboardStore((s) => s.exploded);
   const xray = useKeyboardStore((s) => s.xray);
+  const hideKeycaps = useKeyboardStore((s) => s.hideKeycaps);
   const cameraPreset = useKeyboardStore((s) => s.cameraPreset);
   const sidebarCollapsed = useKeyboardStore((s) => s.sidebarCollapsed);
   const abSnapshot = useKeyboardStore((s) => s.abSnapshot);
@@ -49,6 +51,7 @@ export function TopBar() {
   const toggleTheme = useKeyboardStore((s) => s.toggleTheme);
   const toggleExploded = useKeyboardStore((s) => s.toggleExploded);
   const toggleXray = useKeyboardStore((s) => s.toggleXray);
+  const toggleHideKeycaps = useKeyboardStore((s) => s.toggleHideKeycaps);
   const setCameraPreset = useKeyboardStore((s) => s.setCameraPreset);
   const toggleSidebarCollapsed = useKeyboardStore((s) => s.toggleSidebarCollapsed);
   const undo = useKeyboardStore((s) => s.undo);
@@ -209,7 +212,7 @@ export function TopBar() {
               type="button"
               onClick={toggleExploded}
               title="Exploded View (E)"
-              className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12px] font-medium transition cursor-pointer ${
+              className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12px] font-medium transition cursor-pointer whitespace-nowrap ${
                 exploded
                   ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)]'
@@ -219,11 +222,25 @@ export function TopBar() {
               <span className="hidden xl:inline">Exploded</span>
             </button>
             <button
+              id="btn-hide-caps"
+              type="button"
+              onClick={toggleHideKeycaps}
+              title="Hide / Show Keycaps (K)"
+              className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12px] font-medium transition cursor-pointer whitespace-nowrap ${
+                hideKeycaps
+                  ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)]'
+              }`}
+            >
+              <EyeOff className="w-[14px] h-[14px]" />
+              <span className="hidden xl:inline">Hide Caps</span>
+            </button>
+            <button
               id="btn-xray"
               type="button"
               onClick={toggleXray}
               title="X-Ray Case (X)"
-              className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12px] font-medium transition cursor-pointer ${
+              className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12px] font-medium transition cursor-pointer whitespace-nowrap ${
                 xray
                   ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)]'

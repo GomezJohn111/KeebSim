@@ -45,12 +45,12 @@ function CameraController({
     const hFovHalfTan = Math.tan(vFovRad / 2) * Math.max(0.35, aspect);
 
     // Compute exact distance required for full keyboard width (with generous side margin)
-    const usableFraction = showSidebar ? 0.66 : isNarrow ? 0.88 : 0.84;
+    const usableFraction = showSidebar ? 0.6 : isNarrow ? 0.88 : 0.84;
     const neededHalfW = ((totalWidth + (exploded ? 5.6 : 1.8)) / 2) / usableFraction;
     const distFromWidth = neededHalfW / hFovHalfTan;
 
     const widthScale = Math.max(1.0, totalWidth / 15.5);
-    const xShift = showSidebar ? -3.4 : 0;
+    const xShift = showSidebar ? -3.35 : 0;
 
     if (cameraPreset === 'top') {
       const topDist = Math.max(18 * widthScale, distFromWidth * 0.98);
@@ -123,6 +123,7 @@ function KeyboardAssembly() {
   const activeTab = useKeyboardStore((s) => s.activeTab);
   const exploded = useKeyboardStore((s) => s.exploded);
   const xray = useKeyboardStore((s) => s.xray);
+  const hideKeycaps = useKeyboardStore((s) => s.hideKeycaps);
   const paintMode = useKeyboardStore((s) => s.paintMode);
   const paintTool = useKeyboardStore((s) => s.paintTool);
   const paintKey = useKeyboardStore((s) => s.paintKey);
@@ -168,8 +169,7 @@ function KeyboardAssembly() {
 
         <CaseLayer
           config={config}
-          totalWidth={layout.totalWidth}
-          totalDepth={layout.totalDepth}
+          layout={layout}
           bottomOffset={offsets.caseBottom}
           topOffset={offsets.caseTop}
           xray={xray}
@@ -177,33 +177,27 @@ function KeyboardAssembly() {
 
         <ModsLayer
           config={config}
-          totalWidth={layout.totalWidth}
-          totalDepth={layout.totalDepth}
+          layout={layout}
           offsets={offsets}
         />
 
         <PlateLayer
           config={config}
-          totalWidth={layout.totalWidth}
-          totalDepth={layout.totalDepth}
+          layout={layout}
           offset={offsets.plate}
         />
 
         <SwitchesAndStabsLayer
-          keys={layout.keys}
-          totalWidth={layout.totalWidth}
-          totalDepth={layout.totalDepth}
+          layout={layout}
           config={config}
           offset={offsets.switches}
         />
 
         <KeycapsLayer
-          keys={layout.keys}
-          totalWidth={layout.totalWidth}
-          totalDepth={layout.totalDepth}
-          knobPos={layout.knobPos}
+          layout={layout}
           config={config}
           offset={offsets.keycaps}
+          hideKeycaps={hideKeycaps && !exploded}
           paintMode={paintMode}
           paintTool={paintTool}
           onPaintKey={(code) => paintKey(code)}
@@ -252,7 +246,9 @@ function KeyboardAssembly() {
 export function KeyboardScene() {
   const theme = useKeyboardStore((s) => s.theme);
   const layout = useKeyboardStore((s) => s.config.layout);
+  const formFactor = useKeyboardStore((s) => s.config.formFactor);
   const bg = theme === 'dark' ? '#0D0D0F' : '#F5F5F7';
+  const shadowY = formFactor === 'low-profile' ? -0.22 : -0.43;
 
   return (
     <div
@@ -309,12 +305,12 @@ export function KeyboardScene() {
         <KeyboardAssembly />
 
         <ContactShadows
-          key={`${layout}_${theme}`}
+          key={`${layout}_${formFactor}_${theme}`}
           frames={1}
           resolution={256}
-          position={[0, -0.76, 0]}
+          position={[0, shadowY, 0]}
           opacity={theme === 'dark' ? 0.52 : 0.24}
-          scale={38}
+          scale={42}
           blur={2.4}
           far={8}
         />

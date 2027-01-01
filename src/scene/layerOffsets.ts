@@ -14,15 +14,17 @@ export interface LayerOffsets {
 }
 
 /**
- * Computes smooth target Y offsets for Smart Auto-Peek and manual Exploded View.
- * Internal customization tabs gently lift covering layers so every mod happens live!
+ * Computes smooth target Y offsets.
+ * The keyboard stays 100% cleanly assembled across ALL tabs by default so keycaps
+ * never float unexpectedly. Use Exploded View (E) to separate all 9 layers, or
+ * Hide Keycaps (K) to inspect switches and stabilizers cleanly.
  */
 export function computeLayerOffsets(
   exploded: boolean,
   uiMode: 'build' | 'soundtest',
-  activeTab: CustomizerTab
+  _activeTab?: CustomizerTab
 ): LayerOffsets {
-  if (exploded) {
+  if (exploded && uiMode === 'build') {
     return {
       caseBottom: 0,
       caseFoam: 0.72,
@@ -32,81 +34,21 @@ export function computeLayerOffsets(
       plateFoam: 2.66,
       plate: 3.16,
       switches: 3.74,
-      caseTop: 4.55,
-      keycaps: 5.45,
+      caseTop: 4.5,
+      keycaps: 5.2,
     };
   }
 
-  // Always neatly assembled during Sound Test mode
-  if (uiMode === 'soundtest') {
-    return {
-      caseBottom: 0,
-      caseFoam: 0,
-      tapeMod: 0,
-      midBase: 0,
-      pePad: 0,
-      plateFoam: 0,
-      plate: 0,
-      switches: 0,
-      caseTop: 0,
-      keycaps: 0,
-    };
-  }
-
-  // Smart Auto-Peek per build tab
-  switch (activeTab) {
-    case 'switches':
-    case 'stabilizers':
-      return {
-        caseBottom: 0,
-        caseFoam: 0,
-        tapeMod: 0,
-        midBase: 0,
-        pePad: 0,
-        plateFoam: 0,
-        plate: 0,
-        switches: 0.25,
-        caseTop: 0.2,
-        keycaps: 2.35,
-      };
-    case 'plate':
-      return {
-        caseBottom: 0,
-        caseFoam: 0,
-        tapeMod: 0,
-        midBase: 0,
-        pePad: 0,
-        plateFoam: 0,
-        plate: 0.65,
-        switches: 1.65,
-        caseTop: 2.55,
-        keycaps: 3.45,
-      };
-    case 'mods':
-      return {
-        caseBottom: 0,
-        caseFoam: 0.55,
-        tapeMod: 1.0,
-        midBase: 1.45,
-        pePad: 1.9,
-        plateFoam: 2.3,
-        plate: 2.8,
-        switches: 3.45,
-        caseTop: 4.2,
-        keycaps: 4.95,
-      };
-    default:
-      return {
-        caseBottom: 0,
-        caseFoam: 0,
-        tapeMod: 0,
-        midBase: 0,
-        pePad: 0,
-        plateFoam: 0,
-        plate: 0,
-        switches: 0,
-        caseTop: 0,
-        keycaps: 0,
-      };
-  }
+  return {
+    caseBottom: 0,
+    caseFoam: 0,
+    tapeMod: 0,
+    midBase: 0,
+    pePad: 0,
+    plateFoam: 0,
+    plate: 0,
+    switches: 0,
+    caseTop: 0,
+    keycaps: 0,
+  };
 }

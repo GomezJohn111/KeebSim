@@ -10,6 +10,7 @@ import {
   CaseMaterial,
   CustomizerTab,
   DeskmatMaterial,
+  FormFactor,
   KeyboardConfig,
   KeycapMaterial,
   KeycapProfile,
@@ -66,6 +67,7 @@ export interface KeyboardStore {
   theme: 'light' | 'dark';
   exploded: boolean;
   xray: boolean;
+  hideKeycaps: boolean;
   volume: number;
   muted: boolean;
   paintMode: boolean;
@@ -105,6 +107,8 @@ export interface KeyboardStore {
   toggleExploded: () => void;
   setXray: (val: boolean) => void;
   toggleXray: () => void;
+  setHideKeycaps: (val: boolean) => void;
+  toggleHideKeycaps: () => void;
   setVolume: (v: number) => void;
   toggleMuted: () => void;
   setPaintMode: (val: boolean) => void;
@@ -124,6 +128,7 @@ export interface KeyboardStore {
   // Config mutators
   loadPreset: (presetId: string) => void;
   setConfig: (config: KeyboardConfig) => void;
+  setFormFactor: (formFactor: FormFactor) => void;
   setLayout: (layout: LayoutId) => void;
   setHasKnob: (hasKnob: boolean) => void;
   setCase: (patch: Partial<KeyboardConfig['case']>) => void;
@@ -193,6 +198,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   theme: 'light',
   exploded: false,
   xray: false,
+  hideKeycaps: false,
   volume: 0.8,
   muted: false,
   paintMode: false,
@@ -244,6 +250,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
     set({
       uiMode,
       paintMode: uiMode === 'soundtest' ? false : get().paintMode,
+      hideKeycaps: uiMode === 'soundtest' ? false : get().hideKeycaps,
     }),
   setActiveTab: (activeTab) =>
     set({
@@ -256,6 +263,8 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   toggleExploded: () => set((s) => ({ exploded: !s.exploded })),
   setXray: (xray) => set({ xray }),
   toggleXray: () => set((s) => ({ xray: !s.xray })),
+  setHideKeycaps: (hideKeycaps) => set({ hideKeycaps }),
+  toggleHideKeycaps: () => set((s) => ({ hideKeycaps: !s.hideKeycaps })),
   setVolume: (volume) => set({ volume: Math.max(0, Math.min(1, volume)) }),
   toggleMuted: () => set((s) => ({ muted: !s.muted })),
   setPaintMode: (paintMode) => set({ paintMode }),
@@ -283,6 +292,33 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
     }));
   },
   setConfig: (config) => set((s) => mutateConfig(s, () => structuredClone(config))),
+  setFormFactor: (formFactor) =>
+    set((s) =>
+      mutateConfig(s, (prev) => {
+        if (prev.formFactor === formFactor) return prev;
+        const curSw = getSwitchById(prev.switch.id);
+        const nextSwitchId =
+          formFactor === 'low-profile'
+            ? curSw.formFactor === 'low-profile'
+              ? prev.switch.id
+              : 'lofree-ghost'
+            : curSw.formFactor === 'standard'
+              ? prev.switch.id
+              : 'alpaca';
+        const nextProfile =
+          formFactor === 'low-profile'
+            ? 'low-profile'
+            : prev.keycaps.profile === 'low-profile'
+              ? 'cherry'
+              : prev.keycaps.profile;
+        return {
+          ...prev,
+          formFactor,
+          switch: { ...prev.switch, id: nextSwitchId },
+          keycaps: { ...prev.keycaps, profile: nextProfile },
+        };
+      })
+    ),
   setLayout: (layout) =>
     set((s) =>
       mutateConfig(s, (prev) => ({
@@ -308,7 +344,24 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   setTapeModLayers: (tapeModLayers) =>
     set((s) => mutateConfig(s, (prev) => ({ ...prev, mods: { ...prev.mods, tapeModLayers } }))),
   setSwitchId: (id) =>
-    set((s) => mutateConfig(s, (prev) => ({ ...prev, switch: { ...prev.switch, id } }))),
+    set((s) =>
+      mutateConfig(s, (prev) => {
+        const sw = getSwitchById(id);
+        const nextFormFactor = sw.formFactor;
+        const nextProfile =
+          nextFormFactor === 'low-profile'
+            ? 'low-profile'
+            : prev.keycaps.profile === 'low-profile'
+              ? 'cherry'
+              : prev.keycaps.profile;
+        return {
+          ...prev,
+          formFactor: nextFormFactor,
+          switch: { ...prev.switch, id },
+          keycaps: { ...prev.keycaps, profile: nextProfile },
+        };
+      })
+    ),
   setSwitchMod: (patch) =>
     set((s) => mutateConfig(s, (prev) => ({ ...prev, switch: { ...prev.switch, ...patch } }))),
   setStabilizers: (stabilizers) =>
