@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    --font-sans: 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    --bg: #F4F4F6;
+    --surface: rgba(255, 255, 255, 0.84);
+    --surface-solid: #FFFFFF;
+    --surface-muted: rgba(238, 240, 244, 0.78);
+    --border: rgba(17, 24, 39, 0.08);
+    --border-strong: rgba(17, 24, 39, 0.16);
+    --text: #111827;
+    --text-muted: #5B6472;
+    --text-subtle: #8C95A3;
+    --accent: #1F2937;
+    --accent-fg: #FFFFFF;
+  }
+
+  .theme-dark {
+    --bg: #111318;
+    --surface: rgba(22, 25, 32, 0.82);
+    --surface-solid: #181B23;
+    --surface-muted: rgba(34, 38, 49, 0.82);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.18);
+    --text: #F1F5F9;
+    --text-muted: #A1AAB9;
+    --text-subtle: #697386;
+    --accent: #F1F5F9;
+    --accent-fg: #111318;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-keeb {
+  font-family: var(--font-mono);
+}
+
+.glass-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.keeb-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.keeb-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.keeb-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.keeb-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+input[type='range'].keeb-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  outline: none;
+}
+input[type='range'].keeb-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--text);
+  border: 2px solid var(--surface-solid);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}

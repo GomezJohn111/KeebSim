@@ -1,0 +1,62 @@
+import { useMemo } from 'react';
+import { DESKMAT_MATERIALS } from '../../data/catalog';
+import { KeyboardConfig } from '../../types/keyboard';
+import { getRoundedSlabGeometry } from '../geometries';
+import { getFabricTexture, getWoodTexture } from '../textures';
+
+interface DeskmatLayerProps {
+  config: KeyboardConfig;
+  totalWidth: number;
+  totalDepth: number;
+}
+
+export function DeskmatLayer({ config, totalWidth, totalDepth }: DeskmatLayerProps) {
+  const matSpec =
+    DESKMAT_MATERIALS.find((m) => m.id === config.deskmat.material) ?? DESKMAT_MATERIALS[0];
+
+  const matW = totalWidth + 7.5;
+  const matD = totalDepth + 5.2;
+
+  const geom = useMemo(() => getRoundedSlabGeometry(matW, matD, 0.09, 0.45), [matW, matD]);
+  const borderGeom = useMemo(
+    () => getRoundedSlabGeometry(matW + 0.08, matD + 0.08, 0.06, 0.48),
+    [matW, matD]
+  );
+
+  const texture = useMemo(() => {
+    if (config.deskmat.material === 'wood-desk') {
+      return getWoodTexture(config.deskmat.color);
+    }
+    if (config.deskmat.material === 'cloth' || config.deskmat.material === 'felt') {
+      return getFabricTexture(config.deskmat.color, config.deskmat.material);
+    }
+    return null;
+  }, [config.deskmat.material, config.deskmat.color]);
+
+  const isGlass = config.deskmat.material === 'glass';
+  const isStitched = config.deskmat.material === 'cloth' || config.deskmat.material === 'felt';
+
+  return (
+    <group position={[0, -0.82, 0]}>
+      <mesh geometry={geom} receiveShadow position={[0, 0, 0]}>
+        <meshStandardMaterial
+          map={texture ?? undefined}
+          color={texture ? '#FFFFFF' : config.deskmat.color}
+          roughness={matSpec.roughness}
+          metalness={matSpec.metalness}
+          transparent={isGlass}
+          opacity={isGlass ? 0.56 : 1}
+        />
+      </mesh>
+      {isStitched && (
+        <mesh geometry={borderGeom} receiveShadow position={[0, -0.02, 0]}>
+          <meshStandardMaterial
+            color={config.deskmat.color}
+            roughness={0.95}
+            metalness={0}
+          />
+        </mesh>
+      )}
+    </group>
+  );
+}
