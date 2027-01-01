@@ -1,4 +1,4 @@
-import { KeyDef, KeyZone, LayoutGeometry, LayoutId } from '../types/keyboard';
+import { KeyDef, KeyZone, LayoutGeometry, LayoutId, LayoutSection } from '../types/keyboard';
 
 type RawKey = [
   code: string,
@@ -210,13 +210,21 @@ export function getKeyWorldTransform(
   const sec = sections[key.section ?? 0] ?? sections[0];
   const lx = key.x + key.width / 2 - sec.width / 2;
   const lz = key.y + key.height / 2 - sec.depth / 2;
-  const cos = Math.cos(sec.yaw);
-  const sin = Math.sin(sec.yaw);
   return {
-    x: sec.offsetX + lx * cos + lz * sin,
-    z: sec.offsetZ - lx * sin + lz * cos,
+    ...sectionToWorld(sec, { x: lx, y: lz }),
     rotY: sec.yaw + (key.rotY ?? 0),
   };
+}
+
+/** Moves a point from a section's own coordinates into the scene. */
+export function sectionToWorld(sec: LayoutSection, p: { x: number; y: number }): { x: number; z: number } {
+  const cos = Math.cos(sec.yaw);
+  const sin = Math.sin(sec.yaw);
+  return { x: sec.offsetX + p.x * cos + p.y * sin, z: sec.offsetZ - p.x * sin + p.y * cos };
+}
+
+function centerOutline(pts: Array<[number, number]>, width: number, depth: number): Array<[number, number]> {
+  return pts.map(([x, y]) => [x - width / 2, y - depth / 2]);
 }
 
 function tagSection(keys: KeyDef[], section: number): KeyDef[] {
@@ -948,11 +956,12 @@ export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeo
         isSplit: false,
         isAlice: true,
         keys: [...leftKeys, ...rightKeys],
-        totalWidth: 18.0,
-        totalDepth: 6.3,
+        totalWidth: 17.0,
+        totalDepth: 6.4,
+        // Both blocks tip so their rows run down toward the middle, in line with the forearms.
         sections: [
-          { id: 'left', offsetX: -5.01, offsetZ: 0, yaw: 0.16, width: 7.25, depth: 5.0 },
-          { id: 'right', offsetX: 4.39, offsetZ: 0, yaw: -0.16, width: 8.5, depth: 5.0 },
+          { id: 'left', offsetX: -4.46, offsetZ: 0, yaw: -0.175, width: 7.25, depth: 5.0 },
+          { id: 'right', offsetX: 3.84, offsetZ: 0, yaw: 0.175, width: 8.5, depth: 5.0 },
         ],
       };
     }
@@ -1095,9 +1104,9 @@ export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeo
           ...buildRow(
             [
               ['Space', '', 2.75, { zone: 'space', stab: true }],
-              ['AltRight', 'ALT', 1, { zone: 'modifier' }],
-              ['ContextMenu', 'FN', 1, { zone: 'modifier' }],
-              ['ControlRight', 'CTRL', 1.75, { zone: 'modifier', stab: false }],
+              ['AltRight', 'ALT', 1.25, { zone: 'modifier' }],
+              ['ContextMenu', 'FN', 1.25, { zone: 'modifier' }],
+              ['ControlRight', 'CTRL', 1.25, { zone: 'modifier' }],
               ['ArrowLeft', '◀', 1, { zone: 'accent' }],
               ['ArrowDown', '▼', 1, { zone: 'accent' }],
               ['ArrowRight', '▶', 1, { zone: 'accent' }],
@@ -1115,18 +1124,58 @@ export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeo
         category: 'Split',
         isSplit: true,
         keys: [...leftKeys, ...rightKeys],
-        totalWidth: 19.6,
-        totalDepth: 5.8,
+        totalWidth: 20.0,
+        totalDepth: 6.2,
+        // The cut follows the row stagger, so the halves fit together when pushed into one board.
         sections: [
-          { id: 'left', offsetX: -5.8, offsetZ: 0, yaw: 0.08, width: 7.25, depth: 5.0 },
-          { id: 'right', offsetX: 4.8, offsetZ: 0, yaw: -0.08, width: 9.5, depth: 5.0 },
+          {
+            id: 'left',
+            offsetX: -5.9,
+            offsetZ: 0,
+            yaw: -0.1,
+            width: 7.25,
+            depth: 5.0,
+            outline: centerOutline([[0, 0], [7, 0], [7, 1], [6.75, 1.25], [6.75, 2.5], [7.25, 3], [7.25, 5], [0, 5]], 7.25, 5),
+            jackY: 3.9,
+          },
+          {
+            id: 'right',
+            offsetX: 4.8,
+            offsetZ: 0,
+            yaw: 0.1,
+            width: 9.5,
+            depth: 5.0,
+            outline: centerOutline([[0.5, 0], [9.5, 0], [9.5, 5], [0, 5], [0, 4], [0.25, 3.75], [0.25, 2.25], [0, 2], [0, 1], [0.5, 0.5]], 9.5, 5),
+            jackY: 4.3,
+          },
         ],
       };
     }
 
     case 'split-ergo': {
-      const leftStagger = [0.42, 0.34, 0.14, 0.0, 0.16, 0.28];
-      const rightStagger = [0.28, 0.16, 0.0, 0.14, 0.34, 0.42];
+      // Column stagger, thumb fan, screen and encoder positions follow the Sofle, measured from its published layout.
+      const HALF_W = 7.37;
+      const HALF_D = 6.04;
+      const leftStagger = [0.375, 0.375, 0.125, 0, 0.125, 0.25];
+      const rightStagger = [...leftStagger].reverse();
+      const leftOutline: Array<[number, number]> = [
+        [0, 0.34], [2, 0.1], [3, 0], [4, 0], [5, 0.1], [HALF_W, 0.1], [HALF_W, 4.74], [6.62, HALF_D], [4.8, 5.34], [2.74, 5.4], [1.74, 5.4], [0, 4.4],
+      ];
+      // Left half, inner key last: centre, then clockwise tilt in degrees and height.
+      const thumbs: Array<[number, number, number, number]> = [
+        [2.24, 4.9, 0, 1],
+        [3.26, 4.66, 0, 1],
+        [4.27, 4.66, 0, 1],
+        [5.42, 4.94, 15, 1],
+        [6.56, 5.14, 30, 1.5],
+      ];
+      const thumbKeys = (caps: Array<[string, string, KeyZone]>, section: number): KeyDef[] =>
+        caps.map(([code, label, zone], i) => {
+          const [cx, cy, tilt, height] = thumbs[i];
+          const side = section === 0 ? 1 : -1;
+          const x = section === 0 ? cx : HALF_W - cx;
+          return { code, label, x: x - 0.5, y: cy - height / 2, width: 1, height, row: 4, zone, section, rotY: (-side * tilt * Math.PI) / 180 };
+        });
 
       const leftGrid: Array<Array<[string, string, KeyZone?, string?]>> = [
         [
@@ -1217,10 +1266,16 @@ export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeo
         }
       }
       leftKeys.push(
-        { code: 'ControlLeft', label: 'CTRL', x: 1.5, y: 4.45, width: 1, height: 1, row: 4, zone: 'modifier', section: 0 },
-        { code: 'MetaLeft', label: 'CMD', x: 2.55, y: 4.45, width: 1, height: 1, row: 4, zone: 'modifier', section: 0 },
-        { code: 'AltLeft', label: 'LWR', x: 3.6, y: 4.45, width: 1, height: 1, row: 4, zone: 'modifier', section: 0 },
-        { code: 'SpaceLeft', label: '', x: 4.65, y: 4.4, width: 1.25, height: 1, row: 4, zone: 'space', section: 0 }
+        ...thumbKeys(
+          [
+            ['ControlLeft', 'CTRL', 'modifier'],
+            ['AltLeft', 'ALT', 'modifier'],
+            ['MetaLeft', 'CMD', 'modifier'],
+            ['MetaRight', 'LWR', 'modifier'],
+            ['SpaceLeft', '', 'space'],
+          ],
+          0
+        )
       );
 
       const rightKeys: KeyDef[] = [];
@@ -1231,7 +1286,7 @@ export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeo
             code,
             label,
             subLabel,
-            x: c,
+            x: c + HALF_W - 6,
             y: r + rightStagger[c],
             width: 1,
             height: 1,
@@ -1242,10 +1297,16 @@ export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeo
         }
       }
       rightKeys.push(
-        { code: 'Space', label: '', x: 0.1, y: 4.4, width: 1.25, height: 1, row: 4, zone: 'space', section: 1 },
-        { code: 'Enter', label: 'ENT', x: 1.4, y: 4.45, width: 1, height: 1, row: 4, zone: 'accent', section: 1 },
-        { code: 'AltRight', label: 'RSE', x: 2.45, y: 4.45, width: 1, height: 1, row: 4, zone: 'modifier', section: 1 },
-        { code: 'ControlRight', label: 'CTRL', x: 3.5, y: 4.45, width: 1, height: 1, row: 4, zone: 'modifier', section: 1 }
+        ...thumbKeys(
+          [
+            ['ControlRight', 'CTRL', 'modifier'],
+            ['AltRight', 'ALT', 'modifier'],
+            ['ContextMenu', 'RSE', 'modifier'],
+            ['Enter', 'ENT', 'accent'],
+            ['Space', '', 'space'],
+          ],
+          1
+        )
       );
 
       return {
@@ -1253,12 +1314,25 @@ export function getLayoutGeometry(layoutId: LayoutId, hasKnob = true): LayoutGeo
         category: 'Split',
         isSplit: true,
         keys: [...leftKeys, ...rightKeys],
-        totalWidth: 16.4,
-        totalDepth: 6.1,
-        sections: [
-          { id: 'left', offsetX: -4.7, offsetZ: 0, yaw: 0.16, width: 6.0, depth: 5.45 },
-          { id: 'right', offsetX: 4.7, offsetZ: 0, yaw: -0.16, width: 6.0, depth: 5.45 },
-        ],
+        totalWidth: 19.4,
+        totalDepth: 7.6,
+        sections: ([0, 1] as const).map((i) => {
+          const side = i === 0 ? 1 : -1;
+          const place = (x: number, y: number) => ({ x: side * (x - HALF_W / 2), y: y - HALF_D / 2 });
+          const left = centerOutline(leftOutline, HALF_W, HALF_D);
+          return {
+            id: i === 0 ? 'left' : 'right',
+            offsetX: -side * 5.7,
+            offsetZ: 0,
+            yaw: -side * 0.17,
+            width: HALF_W,
+            depth: HALF_D,
+            outline: i === 0 ? left : left.map(([x, y]): [number, number] => [-x, y]).reverse(),
+            knobPos: place(6.62, 3.5),
+            screen: place(6.66, 1.25),
+            jackY: 2.55,
+          };
+        }),
       };
     }
   }
@@ -1280,7 +1354,7 @@ export const LAYOUT_OPTIONS: Array<{
   { id: '40', category: 'Compact', name: '40%', keyCount: '45 keys', description: 'Split spacebars, layered minimal travel board' },
   { id: 'ortho', category: 'Compact', name: 'Ortholinear', keyCount: '59 keys', description: 'Straight column grid (Preonic / Planck style)' },
   { id: 'macropad', category: 'Compact', name: 'Number pad', keyCount: '17 keys, knob', description: 'Dedicated numpad with fluted rotary encoder' },
-  { id: 'alice', category: 'Ergonomic', name: 'Alice', keyCount: '65 keys', description: 'Sculpted chevron unibody with angled clusters' },
-  { id: 'split-65', category: 'Split', name: 'Split 65%', keyCount: '70 keys', description: 'Two angled halves with braided TRRS bridge' },
-  { id: 'split-ergo', category: 'Split', name: 'Split columnar', keyCount: '56 keys', description: 'Columnar-staggered split with thumb clusters' },
+  { id: 'alice', category: 'Ergonomic', name: 'Alice', keyCount: '65 keys', description: 'One case with both hands angled inward' },
+  { id: 'split-65', category: 'Split', name: 'Split 65%', keyCount: '70 keys', description: 'A regular 65% cut along its rows and joined by a cable' },
+  { id: 'split-ergo', category: 'Split', name: 'Split columnar', keyCount: '58 keys, 2 knobs', description: 'Staggered columns with fanned thumb keys, like the Sofle' },
 ];

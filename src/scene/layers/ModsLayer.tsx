@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CASE_FOAMS } from '../../data/catalog';
 import { KeyboardConfig, LayoutGeometry } from '../../types/keyboard';
-import { getAliceSlabGeometry, getRoundedSlabGeometry } from '../geometries';
+import { getAliceSlabGeometry, getSectionSlab } from '../geometries';
 import { LayerOffsets } from '../layerOffsets';
 import { getFoamTexture, getPaintersTapeTexture } from '../textures';
 
@@ -41,14 +41,12 @@ export function ModsLayer({ config, layout, offsets }: ModsLayerProps) {
   const sectionGeoms = useMemo(() => {
     if (layout.isAlice) return [];
     return layout.sections.map((sec) => {
-      const w = sec.width - 0.04;
-      const d = sec.depth - 0.04;
       return {
         sec,
-        caseFoam: getRoundedSlabGeometry(w, d, h.foam, 0.14),
-        tape: getRoundedSlabGeometry(w - 0.08, d - 0.08, h.tape, 0.08),
-        midBase: getRoundedSlabGeometry(w, d, h.mid, 0.12),
-        thin: getRoundedSlabGeometry(w - 0.06, d - 0.06, h.thin, 0.1),
+        caseFoam: getSectionSlab(sec, -0.02, h.foam),
+        tape: getSectionSlab(sec, -0.06, h.tape, 0.08),
+        midBase: getSectionSlab(sec, -0.02, h.mid, 0.12),
+        thin: getSectionSlab(sec, -0.05, h.thin, 0.1),
       };
     });
   }, [layout.isAlice, layout.sections, h.foam, h.tape, h.mid, h.thin]);

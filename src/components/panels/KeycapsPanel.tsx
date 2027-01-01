@@ -20,7 +20,7 @@ export function KeycapsPanel() {
   const paintTool = useKeyboardStore((s) => s.paintTool);
   const paintColor = useKeyboardStore((s) => s.paintColor);
   const store = useKeyboardStore.getState();
-  const profiles = KEYCAP_PROFILES.filter((p) => (p.id === 'low-profile') === (formFactor === 'low-profile'));
+  const profiles = KEYCAP_PROFILES.filter((p) => p.formFactor === formFactor);
   const profile = KEYCAP_PROFILES.find((p) => p.id === keycaps.profile) ?? KEYCAP_PROFILES[0];
   const painted = Object.keys(keycaps.perKeyColors).length;
 
@@ -79,7 +79,6 @@ export function KeycapsPanel() {
       </Section>
 
       <Section title="Shape" note={`${profile.heightNote}. ${profile.soundNote}`}>
-        {profiles.length > 1 && (
           <TileGrid cols={2}>
             {profiles.map((p) => (
               <Tile key={p.id} label={p.name} selected={p.id === keycaps.profile} onClick={() => store.setKeycapProfile(p.id)}>
@@ -87,11 +86,10 @@ export function KeycapsPanel() {
               </Tile>
             ))}
           </TileGrid>
-        )}
       </Section>
 
-      <Section title="Plastic" note={KEYCAP_MATERIALS.find((m) => m.id === keycaps.material)?.soundNote}>
-        <Segmented label="Keycap plastic" options={KEYCAP_MATERIALS.map((m) => ({ id: m.id, label: m.id.toUpperCase() }))} value={keycaps.material} onChange={store.setKeycapMaterial} />
+      <Section title="Material" note={KEYCAP_MATERIALS.find((m) => m.id === keycaps.material)?.soundNote}>
+        <Segmented label="Keycap material" options={KEYCAP_MATERIALS.map((m) => ({ id: m.id, label: m.name }))} value={keycaps.material} onChange={store.setKeycapMaterial} />
       </Section>
 
       <Section title="Legends">
@@ -108,10 +106,10 @@ export function KeycapsPanel() {
       </Section>
 
       <Section title="Escape key" note={ARTISANS.find((a) => a.id === keycaps.artisan)?.materialNote}>
-        <TileGrid>
+        <TileGrid cols={2}>
           {ARTISANS.map((a) => (
             <Tile key={a.id} label={a.name} selected={a.id === keycaps.artisan} onClick={() => store.setArtisan(a.id)}>
-              <ArtisanArt id={a.id} color={keycaps.colors.accent} legend={keycaps.colors.legend} size={66} />
+              <ArtisanArt id={a.id} color={keycaps.colors.accent} legend={keycaps.colors.legend} size={104} />
             </Tile>
           ))}
         </TileGrid>

@@ -1,5 +1,5 @@
 import { useId, useMemo } from 'react';
-import { getLayoutGeometry, getKeyWorldTransform } from '../../data/layouts';
+import { getLayoutGeometry, getKeyWorldTransform, sectionToWorld } from '../../data/layouts';
 import { KEYCAP_SPECS } from '../../scene/geometries';
 import {
   ArtisanId,
@@ -11,7 +11,7 @@ import {
   PlateMaterial,
   StabilizerMod,
 } from '../../types/keyboard';
-import { Art, Block, onPlane, Prism, project, Pt, ring, Shadow, tone, toPath } from './iso';
+import { Art, Block, Facet, onPlane, Prism, project, Pt, Pt3, ring, Shadow, tone, toPath } from './iso';
 
 /** The layout as it really is: every key, drawn from the same data as the 3D model. */
 export function LayoutArt({ layout, size }: { layout: LayoutId; size: number | string }) {
@@ -43,12 +43,16 @@ export function LayoutArt({ layout, size }: { layout: LayoutId; size: number | s
           fillOpacity={k.zone === 'alpha' ? 0.26 : k.zone === 'accent' ? 0.85 : 0.5}
         />
       ))}
-      {sections.map(
-        (s) =>
-          s.knobPos && (
-            <circle key={s.id} cx={s.offsetX + s.knobPos.x} cy={s.offsetZ + s.knobPos.y} r={0.4} fill="currentColor" fillOpacity={0.85} />
-          )
-      )}
+      {sections.map((s) => {
+        const knob = s.knobPos && sectionToWorld(s, s.knobPos);
+        const screen = s.screen && sectionToWorld(s, s.screen);
+        return (
+          <g key={s.id} fill="currentColor">
+            {knob && <circle cx={knob.x} cy={knob.z} r={0.4} fillOpacity={0.85} />}
+            {screen && <rect x={-0.36} y={-0.85} width={0.72} height={1.7} rx={0.12} transform={`translate(${screen.x} ${screen.z}) rotate(${deg(s.yaw)})`} fillOpacity={0.5} />}
+          </g>
+        );
+      })}
     </svg>
   );
 }
@@ -223,59 +227,259 @@ export function KeycapProfileArt({ profile, size }: { profile: KeycapProfile; si
   );
 }
 
+const ARTISAN_BODY: Record<ArtisanId, string | null> = {
+  none: null,
+  'resin-koi': '#8CC9CC',
+  sakura: '#F4C3D0',
+  'ringed-planet': '#232650',
+  'obsidian-peak': '#31353E',
+  'titanium-geo': '#8E98A6',
+  'brass-paw': '#C79F4E',
+};
+
+/** A ring of points in space, for cut stones. */
+const facetRing = (r: number, y: number, twist: number, n = 8): Pt3[] =>
+  Array.from({ length: n }, (_, i) => {
+    const a = ((i + twist) / n) * Math.PI * 2;
+    return [Math.cos(a) * r, y, Math.sin(a) * r];
+  });
+
+function KoiShape({ patch, spots }: { patch: string; spots?: boolean }) {
+  return (
+    <g>
+      <path d="M-3.9 1.2C-5.4 1.3 -6.2 2.4 -6.6 3.6C-5.2 3.2 -4.9 2.9 -4.2 2.6C-4.5 3.4 -4.5 4.3 -4.2 5C-3.3 4 -3 3 -2.9 2Z" fill="#F7DCD0" />
+      <path d="M0.6 -2.3L-0.5 -4.1C0.9 -4 1.8 -3.4 2.2 -2.6ZM0.9 1L0.9 3C2.1 2.4 2.7 1.5 2.8 0.5Z" fill="#F7DCD0" />
+      <path d="M-4 1.5C-3 -0.9 -0.6 -2.5 2 -2.5C4 -2.5 5.3 -1.7 5.3 -0.8C5.3 0.3 3.7 1 1.8 1.1C-0.4 1.2 -1.7 1.5 -3.4 2.4Z" fill="#FBF7EE" />
+      <path d="M1.9 -2.5C3.3 -2.5 4.2 -2.1 4.5 -1.5C3.8 -0.8 2.5 -0.9 2 -1.5C1.7 -1.9 1.7 -2.2 1.9 -2.5ZM-1.9 -1.1C-0.8 -2 0 -2.2 0.7 -2.3C0.6 -1.2 -0.3 -0.3 -1.5 0.1C-2.4 0 -2.4 -0.6 -1.9 -1.1Z" fill={patch} />
+      {spots && <path d="M0.4 0.3L1 0.1L0.8 0.7ZM-2.6 1.2L-2.1 1L-2.3 1.5Z" fill="#22252B" stroke="#22252B" strokeWidth="0.25" />}
+      <circle cx="4.1" cy="-1.1" r="0.3" fill="#15171B" />
+    </g>
+  );
+}
+
+function BlossomShape({ r }: { r: number }) {
+  return (
+    <g>
+      {[0, 72, 144, 216, 288].map((a) => (
+        <path key={a} transform={`rotate(${a}) scale(${r})`} d="M0 0C0.5 -0.14 0.62 -0.68 0.2 -1L0 -0.84L-0.2 -1C-0.62 -0.68 -0.5 -0.14 0 0Z" fill="#FFEDF2" stroke="#E995AC" strokeWidth="0.07" />
+      ))}
+      <circle r={r * 0.17} fill="#E27F9B" />
+      {[0, 60, 120, 180, 240, 300].map((a) => (
+        <circle key={a} transform={`rotate(${a})`} cy={-r * 0.34} r={r * 0.065} fill="#E0A92F" />
+      ))}
+    </g>
+  );
+}
+
 export function ArtisanArt({ id, color, legend, size }: { id: ArtisanId; color: string; legend: string; size: number | string }) {
-  const body = { none: color, 'resin-koi': '#A9D9E6', 'brass-paw': '#C8A052', 'titanium-geo': '#7C8794', 'obsidian-peak': '#2B2E35' }[id];
+  const body = ARTISAN_BODY[id] ?? color;
+  const clip = useId();
   const TOP = 8;
-  const metal = id === 'brass-paw' || id === 'titanium-geo';
+  const resin = id === 'resin-koi' || id === 'sakura';
+  const metal = id === 'brass-paw';
+  const face = toPath(ring(13.4, 13.8, 2, TOP));
   return (
     <Art size={size} box={[-18, -20, 36, 33]}>
+      <clipPath id={clip}>
+        <path d={face} />
+      </clipPath>
       <Shadow w={18} d={18} y={-0.5} />
-      <Block w={18} d={18} w1={13.4} d1={13.8} y0={0} y1={TOP} r={2} color={body} opacity={id === 'resin-koi' ? 0.72 : 1} shine={metal ? 1 : 0.6} />
-      <g transform={onPlane(TOP)}>
-        {id === 'none' && (
-          <text x="-4.9" y="-1.6" fontSize="4" fontWeight="600" fill={legend} fontFamily='"National Park Variable", sans-serif'>
-            Esc
-          </text>
-        )}
-        {id === 'resin-koi' && (
-          <>
-            <path d="M-4 3.4C-4.6 0 -2 -3.6 2.2 -3.8C4 -3.8 4.6 -2.4 3.4 -1.2C1.6 0.6 0.4 2 -1.6 3L-3 5.4L-5.6 4.8Z" fill="#F3F1EC" />
-            <path d="M-2.6 0.6C-1.8 -1.6 0 -3 2 -3.2C2.4 -1.6 0.4 0 -1.4 1.6Z" fill="#E4643C" />
-            <circle cx="3" cy="-2.7" r="0.35" fill="#22252B" />
-          </>
-        )}
-        {id === 'brass-paw' && (
-          <g fill={tone('#C8A052', -0.42)}>
-            <ellipse cx="0" cy="2.2" rx="3" ry="2.5" />
-            {[[-3.7, -0.8], [-1.3, -2.9], [1.4, -2.9], [3.7, -0.8]].map(([x, y]) => (
-              <circle key={x} cx={x} cy={y} r="1.25" />
-            ))}
-          </g>
-        )}
+      {id === 'titanium-geo' ? (
+        <TitaniumGemArt />
+      ) : resin ? (
+        <>
+          {/* An opaque pour at the bottom, then the clear one */}
+          <Block w={18} d={18} w1={16.4} d1={16.5} y0={0} y1={2.8} r={2} color={id === 'sakura' ? '#EBA9BA' : '#235A61'} shine={0.2} />
+          <Block w={16.4} d={16.5} w1={13.4} d1={13.8} y0={2.8} y1={TOP} r={2} color={body} opacity={0.78} shine={1} />
+        </>
+      ) : (
+        <Block w={18} d={18} w1={13.4} d1={13.8} y0={0} y1={TOP} r={2} color={body} shine={metal ? 1 : 0.6} />
+      )}
+      <g clipPath={`url(#${clip})`}>
+        <g transform={onPlane(TOP)}>
+          {id === 'none' && (
+            <text x="-4.9" y="-1.6" fontSize="4" fontWeight="600" fill={legend} fontFamily='"National Park Variable", sans-serif'>
+              Esc
+            </text>
+          )}
+          {id === 'resin-koi' && (
+            <>
+              <rect x="-7" y="-7" width="14" height="14" fill="#3D8F93" fillOpacity="0.55" />
+              {[[-5, 4.6, 1], [-3.4, 5.4, 0.7], [4.6, 4.7, 1.1], [3, 5.6, 0.7], [5.4, 2.6, 0.7], [-5.6, 1.6, 0.6], [0.2, 5.6, 0.8]].map(([x, y, r]) => (
+                <ellipse key={`${x}${y}`} cx={x} cy={y} rx={r} ry={r * 0.7} fill="#1E5358" fillOpacity="0.7" />
+              ))}
+              <g transform="translate(1.6 -3.9) rotate(168) scale(0.62)" opacity="0.8">
+                <KoiShape patch="#EE9A3A" />
+              </g>
+              <g transform="translate(0.8 1.9) rotate(-14) scale(0.98)">
+                <KoiShape patch="#DF4B26" spots />
+              </g>
+              {[[-4.5, -4, 1.9, 20], [5, -1.8, 1.25, 140]].map(([x, y, r, a]) => (
+                <g key={x} transform={`translate(${x} ${y}) rotate(${a}) scale(${r})`}>
+                  <path d="M0 0L0.96 0.26A1 1 0 1 1 0.99 -0.12Z" fill="#5E9A57" />
+                  <path d="M0 0L-0.8 0M0 0L-0.4 -0.7M0 0L-0.4 0.7M0 0L0.4 0.7M0 0L0.4 -0.7" stroke="#A5CF93" strokeWidth="0.08" />
+                </g>
+              ))}
+              <g transform="translate(-4.5 -4)">
+                <BlossomShape r={1.15} />
+              </g>
+            </>
+          )}
+          {id === 'sakura' && (
+            <>
+              <path d="M-7 5.6C-4 4 -1.6 2.2 0.4 0.6C2.6 -1.2 4.4 -3.6 6.8 -6.4M-2.4 2.8C-3.2 0.8 -4 -1.6 -5 -3.6M1.6 -0.4C3.4 0.6 4.4 2 5.2 3.8" stroke="#5B4034" strokeWidth="0.75" strokeLinecap="round" />
+              {[[-5.5, 0.4], [-1, -5.4], [2.6, 4.8], [5.8, 0.4], [-2.6, 5.6], [0.8, -3.4], [5.4, 5.6]].map(([x, y], i) => (
+                <path key={x} d="M0 0L0.6 -0.35L0.95 0.25L0.3 0.6Z" transform={`translate(${x} ${y}) rotate(${i * 50})`} fill="#DDAA3C" />
+              ))}
+              <g transform="translate(-0.5 1.3)">
+                <BlossomShape r={3.5} />
+              </g>
+              <g transform="translate(3.9 -3.7) rotate(30)">
+                <BlossomShape r={2.2} />
+              </g>
+              <g transform="translate(-4.6 -4) rotate(14)">
+                <BlossomShape r={1.8} />
+              </g>
+            </>
+          )}
+          {id === 'ringed-planet' && (
+            <>
+              <path d="M-7 -1C-3 -5 2 -3 7 -7V-2C3 1 -2 -1 -7 5Z" fill="#6B4FB0" fillOpacity="0.35" />
+              {[[-5.6, -4.6, 0.24], [-4, 4.9, 0.34], [5.2, 4.6, 0.26], [4.4, -5, 0.38], [-5.6, 2, 0.2], [0.6, 5.8, 0.22], [5.9, 0.4, 0.2], [-1.6, -5.6, 0.26], [2.2, 4.4, 0.16], [-3, -3.4, 0.16]].map(([x, y, r]) => (
+                <circle key={`${x}${y}`} cx={x} cy={y} r={r} fill="#FFF8E2" />
+              ))}
+            </>
+          )}
+          {id === 'brass-paw' && (
+            <g>
+              {[2, 3.2, 4.4, 5.6, 6.8].map((r) => (
+                <circle key={r} r={r} stroke="#8D6A2C" strokeOpacity="0.4" strokeWidth="0.16" />
+              ))}
+              {[{ fill: '#6B4E1E', grow: 1.16, dy: 0 }, { fill: '#E8C775', grow: 0.96, dy: -0.25 }].map(({ fill, grow, dy }) => (
+                <g key={fill} fill={fill} transform={`translate(${dy} ${dy})`}>
+                  <path transform={`translate(0 2.3) scale(${grow})`} d="M0 -2.3C1.4 -2.4 2 -0.5 3.1 0.7C3.9 2 2.4 2.9 1 2.2Q0 1.8 -1 2.2C-2.4 2.9 -3.9 2 -3.1 0.7C-2 -0.5 -1.4 -2.4 0 -2.3Z" />
+                  {[[-4.3, -0.9, -24], [-1.6, -3.5, -7], [1.6, -3.5, 7], [4.3, -0.9, 24]].map(([x, y, a]) => (
+                    <ellipse key={x} transform={`translate(${x} ${y}) rotate(${a}) scale(${grow})`} rx="1.15" ry="1.6" />
+                  ))}
+                </g>
+              ))}
+              {[[-4.7, -1.8], [-2, -4.4], [1.2, -4.4], [3.9, -1.8], [-1, 0.9]].map(([x, y]) => (
+                <ellipse key={x} cx={x} cy={y} rx="0.5" ry="0.34" fill="#FFF6DA" />
+              ))}
+            </g>
+          )}
+        </g>
       </g>
-      {id === 'titanium-geo' && (
-        <g>
-          {[
-            { p: [[-5, 0], [0, 5], [0, 0]], t: 0.28 },
-            { p: [[0, 5], [5, 0], [0, 0]], t: -0.3 },
-            { p: [[-5, 0], [0, -5], [0, 0]], t: 0.5 },
-            { p: [[0, -5], [5, 0], [0, 0]], t: 0.05 },
-          ]
-            .reverse()
-            .map(({ p, t }, i) => (
-              <path key={i} d={toPath([project(p[0][0], TOP, p[0][1]), project(p[1][0], TOP, p[1][1]), project(0, TOP + 6, 0)])} fill={tone('#9AA8B6', t)} />
-            ))}
-        </g>
-      )}
-      {id === 'obsidian-peak' && (
-        <g>
-          <path d={toPath([project(-5.5, TOP, 4), project(1, TOP, 5.5), project(-0.5, TOP + 8.5, 0)])} fill="#565C68" />
-          <path d={toPath([project(1, TOP, 5.5), project(5.5, TOP, -2), project(-0.5, TOP + 8.5, 0)])} fill="#33373F" />
-          <path d={toPath([project(-2.1, TOP + 5.7, 1.3), project(-0.9, TOP + 4.9, 1.9), project(0, TOP + 5.6, 1.8), project(-0.5, TOP + 8.5, 0)])} fill="#F2F3F5" />
-          <path d={toPath([project(0, TOP + 5.6, 1.8), project(1.4, TOP + 5.7, -0.6), project(-0.5, TOP + 8.5, 0)])} fill="#C9CDD4" />
-        </g>
-      )}
+      {resin && <path d={toPath([project(-5.6, TOP, -5.9), project(-5.6, TOP, 4), project(-4.8, TOP, 4), project(-3.6, TOP, -5.9)])} fill="#fff" fillOpacity="0.28" />}
+      {metal &&
+        [1.6, 2.5, 3.4].map((y) => {
+          const w = 9 - (2.3 * y) / TOP;
+          return <path key={y} d={`M${[project(-w + 1.4, y, w), project(w - 1.2, y, w), project(w, y, w - 1.2), project(w, y, -w + 1.4)].map((q) => q.map((n) => n.toFixed(2)).join(' ')).join('L')}`} stroke="#6B4E1E" strokeOpacity="0.75" strokeWidth="0.4" />;
+        })}
+      {id === 'ringed-planet' && <PlanetArt y={TOP} />}
+      {id === 'obsidian-peak' && <PeakArt y={TOP} />}
     </Art>
+  );
+}
+
+function TitaniumGemArt() {
+  const rings = [facetRing(10.6, 0, 0.5), facetRing(10.3, 3, 0.5), facetRing(8.6, 6.2, 0), facetRing(6, 9, 0.5), facetRing(3.8, 10.6, 0)];
+  const heat = ['#AEB6C1', '#C3A982', '#8E6E9F', '#5470B6', '#7FB0D2'];
+  const faces: Array<{ pts: Pt3[]; color: string }> = [];
+  for (let r = 1; r < rings.length; r++) {
+    const lo = rings[r - 1];
+    const hi = rings[r];
+    for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8;
+      const next = (r === 2 || r === 4 ? i + 1 : i + 7) % 8;
+      if (r === 1) faces.push({ pts: [lo[i], lo[j], hi[j], hi[i]], color: heat[0] });
+      else {
+        const point = r === 2 || r === 4 ? hi[next] : hi[i];
+        faces.push({ pts: [lo[i], lo[j], point], color: heat[r] });
+        const nextPoint = r === 2 || r === 4 ? hi[(next + 1) % 8] : hi[j];
+        faces.push({ pts: [point, lo[j], nextPoint], color: heat[r - 1] });
+      }
+    }
+  }
+  const mid = (pts: Pt3[]) => pts.reduce((s, q) => s + q[0] + q[2], 0) / pts.length;
+  return (
+    <g>
+      {faces
+        .filter((f) => {
+          // Keep only what faces the viewer
+          const q = f.pts.map((v) => project(...v));
+          const area = q.reduce((s, v, i) => s + v[0] * q[(i + 1) % q.length][1] - q[(i + 1) % q.length][0] * v[1], 0);
+          return area > 0;
+        })
+        .sort((a, b) => mid(a.pts) - mid(b.pts))
+        .map((f, i) => (
+          <Facet key={i} pts={f.pts} color={f.color} edge={0.35} shade={0.05} />
+        ))}
+      <path d={toPath(rings[4].map((v) => project(...v)))} fill="#C5DCEB" stroke="#fff" strokeOpacity="0.8" strokeWidth="0.3" />
+    </g>
+  );
+}
+
+function PlanetArt({ y }: { y: number }) {
+  const id = useId();
+  const [cx, cy] = project(0, y + 3.4, 0);
+  const ringBand = (rx: number, w: number, color: string, front: boolean) => (
+    <path key={`${rx}${front}`} d={front ? `M${-rx} 0A${rx} ${rx * 0.3} 0 0 0 ${rx} 0` : `M${-rx} 0A${rx} ${rx * 0.3} 0 0 1 ${rx} 0`} stroke={color} strokeWidth={w} />
+  );
+  const bands: Array<[number, number, string]> = [[6.3, 0.6, '#9C8467'], [7.3, 1, '#E8D5B0'], [8.5, 0.8, '#CDB48B']];
+  return (
+    <g>
+      <ellipse cx={cx + 1} cy={cy + 4.6} rx="5.4" ry="2.1" fill="#000" fillOpacity="0.35" />
+      <g transform={`translate(${cx} ${cy}) rotate(-16)`}>
+        {bands.map(([r, w, c]) => ringBand(r, w, c, false))}
+        <clipPath id={id}>
+          <circle r="5" />
+        </clipPath>
+        <radialGradient id={`${id}g`} cx="0.32" cy="0.26" r="0.85">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.4" />
+          <stop offset="0.45" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#1A0E0A" stopOpacity="0.55" />
+        </radialGradient>
+        <g clipPath={`url(#${id})`}>
+          {['#B98660', '#E7CFA6', '#C99A6C', '#F0DDB8', '#A96E4C', '#D9B282', '#8C5A44'].map((c, i) => (
+            <path key={i} d={`M-5 ${-5 + i * 1.43}Q0 ${-4.2 + i * 1.43} 5 ${-5 + i * 1.43}V6H-5Z`} fill={c} />
+          ))}
+          <ellipse cx="1.6" cy="1.5" rx="1" ry="0.5" fill="#B9502F" />
+          <circle r="5" fill={`url(#${id}g)`} />
+        </g>
+        {bands.map(([r, w, c]) => ringBand(r, w, c, true))}
+      </g>
+      <circle cx={cx + 8} cy={cy + 3} r="0.95" fill="#CFD2D8" />
+      <path d={`M${cx + 8.3} ${cy + 2.1}a0.95 0.95 0 0 1 -0.5 1.8a1.1 1.1 0 0 0 0.5 -1.8`} fill="#8D9199" />
+    </g>
+  );
+}
+
+function PeakArt({ y }: { y: number }) {
+  // Foot of each ridge, then the same ridge at the snow line
+  const top: Pt3 = [-0.3, y + 12, -0.2];
+  const foot: Pt3[] = [[-6, y, 3.6], [-3.1, y, 5.6], [0.6, y, 4.9], [2.7, y, 6], [5.4, y, 2.9], [4.6, y, -0.4], [6, y, -3.4]];
+  const at = (i: number, t: number): Pt3 => [foot[i][0] + (top[0] - foot[i][0]) * t, y + 12 * Math.pow(t, 1.25), foot[i][2] + (top[2] - foot[i][2]) * t];
+  const shade = ['#59606E', '#3C424E', '#525967', '#2F343E', '#3A404B', '#272B33'];
+  const snowAt = [0.5, 0.64, 0.46, 0.66, 0.5, 0.62, 0.5];
+  const pines: Array<[number, number]> = [[-5.6, 5.2], [-4.2, 5.8], [-1, 6], [0.9, 6.1], [4.6, 4.8], [5.7, 3.8], [5.9, 0.6], [-2.4, 6.2]];
+  return (
+    <g strokeLinejoin="round">
+      {shade.map((c, i) => (
+        <path key={i} d={toPath([foot[i], at(i, 0.3), at(i, 0.6), top, at(i + 1, 0.6), at(i + 1, 0.3), foot[i + 1]].map((q) => project(...(q as Pt3))))} fill={c} stroke={c} strokeWidth="0.2" />
+      ))}
+      {shade.map((_, i) => {
+        const mid = (snowAt[i] + snowAt[i + 1]) / 2 + 0.1;
+        const a = at(i, mid);
+        const b = at(i + 1, mid);
+        const notch: Pt3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+        return <path key={i} d={toPath([at(i, snowAt[i]), at(i, 0.8), top, at(i + 1, 0.8), at(i + 1, snowAt[i + 1]), notch].map((q) => project(...q)))} fill={['#FFFFFF', '#D5DEE8', '#F6F9FC', '#B9C5D2', '#CBD5E0', '#A9B6C5'][i]} />;
+      })}
+      {pines.map(([x, z]) => {
+        const [px, py] = project(x, y, z);
+        return <path key={x} d={`M${px} ${py - 2.3}L${px + 0.62} ${py - 1.1}H${px + 0.3}L${px + 0.82} ${py}H${px - 0.82}L${px - 0.3} ${py - 1.1}H${px - 0.62}Z`} fill={x > 3 ? '#2F5140' : '#44705A'} />;
+      })}
+    </g>
   );
 }
 

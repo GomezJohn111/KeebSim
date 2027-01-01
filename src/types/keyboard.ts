@@ -74,15 +74,27 @@ export type SwitchId =
   | 'choc-sunset'
   | 'gateron-lp-wisteria'
   | 'choc-robin'
-  | 'choc-twilight';
+  | 'choc-twilight'
+  | 'mx-silver'
+  | 'box-red'
+  | 'tangerine'
+  | 'aqua-king'
+  | 'mx-clear'
+  | 'box-royal'
+  | 'glorious-panda'
+  | 'kailh-copper'
+  | 'mx-green'
+  | 'choc-red'
+  | 'choc-brown'
+  | 'choc-white';
 
 export type StabilizerMod = 'stock' | 'lubed' | 'holee';
 
-export type KeycapProfile = 'cherry' | 'oem' | 'sa' | 'xda' | 'low-profile';
-export type KeycapMaterial = 'pbt' | 'abs';
+export type KeycapProfile = 'cherry' | 'oem' | 'sa' | 'mt3' | 'kat' | 'dsa' | 'xda' | 'low-profile' | 'mbk';
+export type KeycapMaterial = 'pbt' | 'abs' | 'pc' | 'ceramic';
 export type LegendStyle = 'standard' | 'minimal' | 'blank';
 export type OsLegendMode = 'mac' | 'win';
-export type ArtisanId = 'none' | 'resin-koi' | 'brass-paw' | 'titanium-geo' | 'obsidian-peak';
+export type ArtisanId = 'none' | 'resin-koi' | 'brass-paw' | 'titanium-geo' | 'obsidian-peak' | 'sakura' | 'ringed-planet';
 
 export type DeskmatMaterial = 'none' | 'wood-desk' | 'cloth' | 'felt' | 'glass';
 
@@ -128,6 +140,12 @@ export interface LayoutSection {
   width: number;
   depth: number;
   knobPos?: { x: number; y: number }; // local centered coordinates within section
+  /** Case shape, clockwise from above, in local centered coordinates. A rectangle when left out. */
+  outline?: Array<[number, number]>;
+  /** Centre of the small status screen, on boards that have one. */
+  screen?: { x: number; y: number };
+  /** How far down the inner edge the cable between the halves plugs in. */
+  jackY?: number;
 }
 
 export interface LayoutGeometry {
@@ -215,6 +233,8 @@ export interface SwitchSpec {
   housingTopColor: string;
   housingBottomColor: string;
   housingOpacity: number;
+  /** Set when the lower half isn't the same plastic as the top. */
+  bottomOpacity?: number;
   stemColor: string;
   baseSamplePack: string;
   dsp: {
@@ -245,6 +265,8 @@ export interface AcousticProfile {
   highGainDb: number;
   highFreq: number;
   lowpassHz: number;
+  /** 0 is a bright clack, 1 a deep thock. */
+  warmth: number;
   pingGain: number;
   pingFreq: number;
   pePopGain: number;

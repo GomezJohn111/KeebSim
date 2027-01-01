@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
+import { computeAcousticProfile } from '../audio/acousticProfile';
 import { getBoardModes, renderStrike } from '../audio/modalSynth';
-import { SWITCHES } from '../data/catalog';
-import { DEFAULT_CONFIG } from '../data/presets';
+import { KEYCAP_MATERIALS, KEYCAP_PROFILES, PLATES, SWITCHES } from '../data/catalog';
+import { BUILD_PRESETS, DEFAULT_CONFIG } from '../data/presets';
 import { getStemShape } from '../scene/geometries';
 import { KeyboardConfig } from '../types/keyboard';
 import manifestText from '../../public/audio/packs/manifest.json?raw';
@@ -28,6 +29,96 @@ describe('strike synthesis', () => {
 
   it('changes the resonances with the plate', () => {
     expect(getBoardModes(build({ plate: 'brass' }), 'small', 'down')).not.toEqual(getBoardModes(build({ plate: 'pom' }), 'small', 'down'));
+  });
+});
+
+/** Share of a strike's energy between two frequencies, from a plain DFT on a coarse grid. */
+const bandShare = (a: Float32Array, from: number, to: number) => {
+  let inside = 0;
+  let total = 0;
+  for (let hz = 100; hz < 8000; hz += 50) {
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < a.length; i++) {
+      const w = (2 * Math.PI * hz * i) / SR;
+      re += a[i] * Math.cos(w);
+      im += a[i] * Math.sin(w);
+    }
+    const e = re * re + im * im;
+    total += e;
+    if (hz >= from && hz < to) inside += e;
+  }
+  return inside / total;
+};
+
+describe('thock and clack', () => {
+  const preset = (id: string) => BUILD_PRESETS.find((p) => p.id === id)!.config;
+  const thocky = preset('deep-wood-60');
+  const clacky = preset('clacky-65');
+
+  it('puts a damped wood build in the thock range', () => {
+    expect(bandShare(renderStrike(thocky, 'small', 'down', SR, 1), 200, 650)).toBeGreaterThan(0.6);
+  });
+
+  it('keeps a stiff, bare build bright', () => {
+    expect(bandShare(renderStrike(clacky, 'small', 'down', SR, 1), 900, 8000)).toBeGreaterThan(
+      bandShare(renderStrike(thocky, 'small', 'down', SR, 1), 900, 8000) * 4
+    );
+  });
+
+  it('names and scores builds the way they sound', () => {
+    const deep = computeAcousticProfile(thocky);
+    const bright = computeAcousticProfile(clacky);
+    expect(deep.descriptor).toBe('Deep Thock');
+    expect(bright.descriptor).toBe('Bright Clack');
+    expect(deep.lowpassHz).toBeLessThan(bright.lowpassHz / 4);
+    expect(deep.scores.thock).toBeLessThan(99);
+  });
+});
+
+/** Strike energy in third-octave bands, in dB relative to the whole strike. */
+const spectrum = (config: KeyboardConfig) => {
+  const bands: number[] = [];
+  const strikes = (['down', 'up'] as const).map((kind) => renderStrike(config, 'small', kind, SR, 1));
+  for (let hz = 160; hz < 10000; hz *= 1.26) {
+    let e = 0;
+    for (const a of strikes) {
+      let re = 0;
+      let im = 0;
+      for (let i = 0; i < a.length; i++) {
+        re += a[i] * Math.cos((2 * Math.PI * hz * i) / SR);
+        im += a[i] * Math.sin((2 * Math.PI * hz * i) / SR);
+      }
+      e += re * re + im * im;
+    }
+    bands.push(e);
+  }
+  const total = bands.reduce((x, y) => x + y, 0);
+  return bands.map((e) => Math.max(-40, 10 * Math.log10(e / total)));
+};
+const distance = (a: number[], b: number[]) => Math.sqrt(a.reduce((sum, v, i) => sum + (v - b[i]) ** 2, 0) / a.length);
+
+describe('telling parts apart', () => {
+  it('gives every switch its own voice, even when two share a recording', () => {
+    const all = SWITCHES.map((s) => ({ s, tone: spectrum(build({ formFactor: s.formFactor, switch: { ...DEFAULT_CONFIG.switch, id: s.id } })) }));
+    all.forEach((a, i) => {
+      for (const b of all.slice(i + 1)) {
+        if (a.s.baseSamplePack === b.s.baseSamplePack) expect(distance(a.tone, b.tone), `${a.s.id} and ${b.s.id}`).toBeGreaterThan(0.5);
+      }
+    });
+  });
+
+  it('changes the sound with every plate, keycap shape and keycap material', () => {
+    const base = DEFAULT_CONFIG;
+    const sets = [
+      PLATES.map((p) => build({ plate: p.id })),
+      KEYCAP_PROFILES.filter((p) => p.formFactor === 'standard').map((p) => build({ keycaps: { ...base.keycaps, profile: p.id } })),
+      KEYCAP_MATERIALS.map((m) => build({ keycaps: { ...base.keycaps, material: m.id } })),
+    ];
+    for (const set of sets) {
+      const tones = set.map(spectrum);
+      tones.forEach((a, i) => tones.slice(i + 1).forEach((b) => expect(distance(a, b)).toBeGreaterThan(0.5)));
+    }
   });
 });
 
@@ -62,6 +153,7 @@ describe('stem shapes', () => {
   it('matches the real switch families', () => {
     expect(getStemShape('box-navy')).toBe('box');
     expect(getStemShape('choc-sunset')).toBe('choc');
+    expect(getStemShape('gateron-lp-red')).toBe('round');
     expect(getStemShape('alpaca')).toBe('mx');
   });
 });

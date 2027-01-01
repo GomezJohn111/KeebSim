@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { KeycapProfile } from '../types/keyboard';
+import { KeycapProfile, LayoutSection } from '../types/keyboard';
 
 export const UNIT = 1.0; // 1U spacing in scene units
 export const KEY_GAP = 0.08; // gap between adjacent keycaps
@@ -18,6 +18,8 @@ interface KeycapSpec {
   edge: number;
   /** Outward belly of the side walls, strongest on tall spherical caps. */
   belly: number;
+  /** Space around the cap, across and front to back, when it isn't the usual gap. */
+  gap?: [number, number];
 }
 
 const FLAT = [0, 0, 0, 0, 0];
@@ -26,8 +28,13 @@ export const KEYCAP_SPECS: Record<KeycapProfile, KeycapSpec> = {
   cherry: { h: 0.42, taper: 0.7, tilt: [-0.1, -0.055, 0.015, 0.1, 0.06], bonus: [0.09, 0.04, 0, 0.01, 0.02], dish: 0.042, spherical: false, cornerTop: 0.1, edge: 0.026, belly: 0.01 },
   oem: { h: 0.51, taper: 0.7, tilt: [-0.11, -0.055, 0.015, 0.11, 0.07], bonus: [0.11, 0.05, 0, 0.01, 0.03], dish: 0.044, spherical: false, cornerTop: 0.1, edge: 0.028, belly: 0.012 },
   sa: { h: 0.68, taper: 0.66, tilt: [-0.13, -0.06, 0, 0.1, 0.03], bonus: [0.14, 0.07, 0, 0.03, 0.05], dish: 0.075, spherical: true, cornerTop: 0.16, edge: 0.04, belly: 0.035 },
-  xda: { h: 0.39, taper: 0.8, tilt: FLAT, bonus: FLAT, dish: 0.036, spherical: true, cornerTop: 0.17, edge: 0.03, belly: 0.014 },
+  mt3: { h: 0.62, taper: 0.72, tilt: [-0.19, -0.08, 0.01, 0.13, 0.05], bonus: [0.13, 0.06, 0, 0.03, 0.05], dish: 0.1, spherical: true, cornerTop: 0.11, edge: 0.016, belly: 0.012 },
+  kat: { h: 0.58, taper: 0.68, tilt: [-0.12, -0.05, 0, 0.09, 0.04], bonus: [0.12, 0.05, 0, 0.02, 0.04], dish: 0.06, spherical: true, cornerTop: 0.2, edge: 0.055, belly: 0.03 },
+  dsa: { h: 0.388, taper: 0.68, tilt: FLAT, bonus: FLAT, dish: 0.05, spherical: true, cornerTop: 0.13, edge: 0.026, belly: 0.01 },
+  xda: { h: 0.45, taper: 0.8, tilt: FLAT, bonus: FLAT, dish: 0.036, spherical: true, cornerTop: 0.17, edge: 0.03, belly: 0.014 },
   'low-profile': { h: 0.23, taper: 0.85, tilt: FLAT, bonus: FLAT, dish: 0.024, spherical: true, cornerTop: 0.13, edge: 0.024, belly: 0.004 },
+  // 17.5 x 16.5 mm, so the gaps between rows are wider than between columns.
+  mbk: { h: 0.222, taper: 0.84, tilt: FLAT, bonus: FLAT, dish: 0.034, spherical: false, cornerTop: 0.1, edge: 0.016, belly: 0.002, gap: [0.085, 0.135] },
 };
 
 interface Ring {
@@ -71,7 +78,7 @@ function outline(ring: Ring, along: number, across: number): Array<[number, numb
  * Skins a stack of rounded rectangles, bottom to top, and closes the last one.
  * `height` can bend each ring vertically (used for dished and tilted tops).
  */
-function loft(
+export function loft(
   rings: Ring[],
   { along = 2, across = 2, height }: { along?: number; across?: number; height?: (x: number, z: number, ring: number, y: number) => number } = {}
 ): THREE.BufferGeometry {
@@ -127,8 +134,9 @@ export function getKeycapBodyGeometry(
   const finalH = spec.h + spec.bonus[r];
   const tilt = spec.tilt[r];
 
-  const baseHW = (widthU * UNIT - KEY_GAP) / 2;
-  const baseHD = (heightU * UNIT - KEY_GAP) / 2;
+  const [gapX, gapZ] = spec.gap ?? [KEY_GAP, KEY_GAP];
+  const baseHW = (widthU * UNIT - gapX) / 2;
+  const baseHD = (heightU * UNIT - gapZ) / 2;
   const inset = ((1 - spec.taper) * (UNIT - KEY_GAP)) / 2;
   const topHW = baseHW - inset;
   const topHD = baseHD - inset;
@@ -206,22 +214,39 @@ export function getKeycapBodyGeometry(
 
 /** MX-style upper housing: a stepped skirt, sloped walls and an open stem well. */
 export function getSwitchTopHousingGeometry(): THREE.BufferGeometry {
-  return cachedGeometry('sw_top', () =>
-    loft([
+  return cachedGeometry('sw_top', () => {
+    const flange = loft([
       { hw: 0.288, hd: 0.288, r: 0.03, y: -0.085 },
       { hw: 0.29, hd: 0.29, r: 0.035, y: -0.03 },
-      { hw: 0.282, hd: 0.282, r: 0.035, y: -0.02 },
-      { hw: 0.262, hd: 0.27, r: 0.035, y: -0.014 },
-      { hw: 0.216, hd: 0.226, r: 0.035, y: 0.07 },
-      { hw: 0.206, hd: 0.216, r: 0.032, y: 0.082 },
-      { hw: 0.194, hd: 0.204, r: 0.03, y: 0.086 },
-      { hw: 0.136, hd: 0.15, r: 0.03, y: 0.086 },
-      { hw: 0.132, hd: 0.146, r: 0.028, y: 0.098 },
-      { hw: 0.124, hd: 0.138, r: 0.026, y: 0.1 },
-      { hw: 0.116, hd: 0.13, r: 0.022, y: 0.094 },
-      { hw: 0.112, hd: 0.126, r: 0.02, y: 0.0 },
-    ])
-  );
+      { hw: 0.282, hd: 0.282, r: 0.035, y: -0.018 },
+    ]);
+    // The tower stops short of the front, leaving the light well between its two corner buttresses.
+    const tower = loft([
+      { hw: 0.262, hd: 0.212, r: 0.02, y: -0.03, z: -0.058 },
+      { hw: 0.214, hd: 0.19, r: 0.022, y: 0.076, z: -0.034 },
+      { hw: 0.204, hd: 0.181, r: 0.02, y: 0.086, z: -0.034 },
+      { hw: 0.142, hd: 0.118, r: 0.016, y: 0.086 },
+      { hw: 0.138, hd: 0.114, r: 0.014, y: 0.0 },
+    ]);
+    const buttress = (side: 1 | -1) => {
+      const g = new THREE.BufferGeometry();
+      const ring = (x: number, lean: number) =>
+        [[x + lean, -0.02, 0.27], [x, 0.082, 0.145], [x + lean, -0.02, 0.145]] as const;
+      const outer = ring(side * 0.208, side * 0.05);
+      const inner = ring(side * 0.172, side * 0.03);
+      const quad = (p: readonly number[], q: readonly number[], r: readonly number[], t: readonly number[]) => [p, q, r, p, r, t];
+      let tris = [
+        outer[0], outer[2], outer[1],
+        inner[0], inner[1], inner[2],
+        ...quad(outer[0], outer[1], inner[1], inner[0]),
+      ];
+      if (side < 0) tris = tris.map((_, i) => tris[i - (i % 3) + (2 - (i % 3))]);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3));
+      g.computeVertexNormals();
+      return g;
+    };
+    return mergeGeometries([flange.toNonIndexed(), tower.toNonIndexed(), buttress(1), buttress(-1)]);
+  });
 }
 
 /** Lower housing with the lip that rests on the plate. */
@@ -239,39 +264,63 @@ export function getSwitchBottomHousingGeometry(): THREE.BufferGeometry {
   );
 }
 
-export type StemShape = 'mx' | 'box' | 'choc';
+/**
+ * How the top of the stem is built:
+ * `mx` a bare cross on a slab, `box` a full square dust wall, `walled` a wall at each corner,
+ * `round` a circular dust wall, `choc` a flat slab with two slots for the keycap's legs.
+ */
+export type StemShape = 'mx' | 'box' | 'walled' | 'round' | 'choc';
 
-/** Which stem a switch uses. Kailh Box stems have a dust wall; Choc stems are two prongs. */
 export function getStemShape(switchId: string): StemShape {
   if (switchId.startsWith('box-')) return 'box';
   if (switchId.startsWith('choc-')) return 'choc';
+  if (switchId.startsWith('gateron-lp-')) return 'round';
+  if (switchId.startsWith('akko-') || switchId.startsWith('lichicx-')) return 'walled';
   return 'mx';
 }
 
 export function getStemGeometry(shape: StemShape): THREE.BufferGeometry {
   return cachedGeometry(`sw_stem_${shape}`, () => {
-    const slider = loft([
-      { hw: 0.104, hd: 0.118, r: 0.018, y: -0.12 },
-      { hw: 0.104, hd: 0.118, r: 0.018, y: -0.055 },
-      { hw: 0.098, hd: 0.112, r: 0.018, y: -0.048 },
-    ]);
-    const post = (w: number, d: number, x = 0, z = 0) => {
+    const block = (w: number, d: number, y0: number, y1: number, x = 0, z = 0, r = 0.006) => {
       const g = loft([
-        { hw: w, hd: d, r: 0.007, y: -0.06 },
-        { hw: w, hd: d, r: 0.007, y: 0.088 },
-        { hw: w - 0.007, hd: d - 0.007, r: 0.005, y: 0.095 },
+        { hw: w, hd: d, r, y: y0 },
+        { hw: w, hd: d, r, y: y1 - 0.006 },
+        { hw: w - 0.006, hd: d - 0.006, r: Math.max(0.002, r - 0.004), y: y1 },
       ]);
       g.translate(x, 0, z);
       return g;
     };
-    const parts = [slider];
     if (shape === 'choc') {
-      parts.push(post(0.02, 0.042, -0.072), post(0.02, 0.042, 0.072));
-    } else {
-      parts.push(post(0.025, 0.084), post(0.084, 0.021));
-      if (shape === 'box') {
-        parts.push(post(0.118, 0.014, 0, 0.11), post(0.118, 0.014, 0, -0.11), post(0.014, 0.11, 0.11), post(0.014, 0.11, -0.11));
+      // Three bars with the slots left open between them, tied together front and back.
+      const parts = [
+        block(0.19, 0.084, -0.12, 0.0, 0, 0, 0.014),
+        block(0.086, 0.084, -0.02, 0.06),
+        block(0.03, 0.084, -0.02, 0.06, 0.16),
+        block(0.03, 0.084, -0.02, 0.06, -0.16),
+      ];
+      for (const x of [-0.108, 0.108]) for (const z of [-0.07, 0.07]) parts.push(block(0.024, 0.014, -0.02, 0.06, x, z));
+      return mergeGeometries(parts.map((p) => p.toNonIndexed()));
+    }
+    const parts = [
+      block(0.134, 0.108, -0.12, -0.036, 0, 0, 0.012),
+      block(0.021, 0.079, -0.05, 0.095),
+      block(0.079, 0.025, -0.05, 0.095),
+    ];
+    if (shape === 'box') {
+      parts.push(block(0.126, 0.014, -0.05, 0.092, 0, 0.112), block(0.126, 0.014, -0.05, 0.092, 0, -0.112));
+      parts.push(block(0.014, 0.112, -0.05, 0.092, 0.112), block(0.014, 0.112, -0.05, 0.092, -0.112));
+    } else if (shape === 'walled') {
+      for (const sz of [-1, 1]) {
+        parts.push(block(0.126, 0.012, -0.05, 0.092, 0, sz * 0.112));
+        for (const sx of [-1, 1]) parts.push(block(0.012, 0.036, -0.05, 0.092, sx * 0.114, sz * 0.08));
       }
+    } else if (shape === 'round') {
+      const wall = new THREE.LatheGeometry(
+        [[0.1, -0.05], [0.1, 0.088], [0.122, 0.088], [0.122, -0.05]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(),
+        36
+      );
+      wall.deleteAttribute('uv');
+      parts.push(wall);
     }
     return mergeGeometries(parts.map((p) => p.toNonIndexed()));
   });
@@ -424,98 +473,83 @@ export function getRoundedPolygonShape(pts: Array<[number, number]>, radius = 0.
   return s;
 }
 
-/**
- * Exact mitered uniform outward offset for the clockwise 6-vertex Alice/Arisu chevron hull.
- */
-export function getAlicePoints(pad: number): Array<[number, number]> {
-  const base: Array<[number, number]> = [
-    [0, -3.55],
-    [9.35, -2.02],
-    [8.6, 3.45],
-    [0, 1.98],
-    [-8.6, 3.45],
-    [-9.35, -2.02],
-  ];
-  if (Math.abs(pad) < 1e-4) return base;
+type Outline = Array<[number, number]>;
 
+/** One-piece Alice case: the back edge dips in the middle and the front edge comes to a shallow point. */
+export const ALICE_OUTLINE: Outline = [
+  [-0.5, -1.88],
+  [7.59, -3.22],
+  [8.47, 1.72],
+  [0.34, 3.17],
+  [-1.57, 3.06],
+  [-8.47, 1.83],
+  [-7.59, -3.1],
+];
+
+/** Moves every edge of a clockwise outline outward by the same distance, keeping the corners sharp. */
+export function offsetOutline(base: Outline, pad: number): Outline {
+  if (Math.abs(pad) < 1e-4) return base;
   const n = base.length;
-  // Build offset line (px, py, dx, dy) for each edge using outward normal (dy, -dx)/len
   const lines = base.map((p, i) => {
     const q = base[(i + 1) % n];
     const dx = q[0] - p[0];
     const dy = q[1] - p[1];
     const len = Math.hypot(dx, dy) || 1;
-    const nx = dy / len;
-    const ny = -dx / len;
-    return {
-      px: p[0] + nx * pad,
-      py: p[1] + ny * pad,
-      dx,
-      dy,
-    };
+    return { px: p[0] + (dy / len) * pad, py: p[1] - (dx / len) * pad, dx, dy };
   });
-
-  const out: Array<[number, number]> = [];
-  for (let i = 0; i < n; i++) {
+  return lines.map((l2, i): [number, number] => {
     const l1 = lines[(i - 1 + n) % n];
-    const l2 = lines[i];
     const det = l1.dx * l2.dy - l1.dy * l2.dx;
-    if (Math.abs(det) < 1e-6) {
-      out.push([l2.px, l2.py]);
-      continue;
-    }
-    const rx = l2.px - l1.px;
-    const ry = l2.py - l1.py;
-    const t = (rx * l2.dy - ry * l2.dx) / det;
-    out.push([l1.px + l1.dx * t, l1.py + l1.dy * t]);
-  }
-  return out;
+    if (Math.abs(det) < 1e-6) return [l2.px, l2.py];
+    const t = ((l2.px - l1.px) * l2.dy - (l2.py - l1.py) * l2.dx) / det;
+    return [l1.px + l1.dx * t, l1.py + l1.dy * t];
+  });
 }
 
-export function getAliceCaseFrameGeometry(
-  outerPad: number,
-  innerPad: number,
-  height: number
-): THREE.BufferGeometry {
-  const key = `alice_frame_${outerPad.toFixed(2)}_${innerPad.toFixed(2)}_${height.toFixed(2)}`;
-  const cached = geomCache.get(key);
-  if (cached) return cached;
+function extrudeFlat(shape: THREE.Shape, depth: number, bevelThickness: number, bevelSize: number, bevelSegments: number) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness, bevelSize, bevelSegments, curveSegments: 8 });
+  g.rotateX(Math.PI / 2);
+  return toCreasedNormals(g, 0.6);
+}
 
-  const shape = getRoundedPolygonShape(getAlicePoints(outerPad), 0.34);
-  const hole = new THREE.Path();
-  buildRoundedPolygonPoints(getAlicePoints(innerPad), 0.14, hole);
-  shape.holes.push(hole);
-
-  const extruded = new THREE.ExtrudeGeometry(shape, {
-    depth: height,
-    bevelEnabled: true,
-    bevelThickness: 0.042,
-    bevelSize: 0.036,
-    bevelSegments: 5,
-    curveSegments: 8,
+function getOutlineFrameGeometry(base: Outline, outerPad: number, innerPad: number, height: number) {
+  return cachedGeometry(`oframe_${base.join('_')}_${outerPad.toFixed(2)}_${innerPad.toFixed(2)}_${height.toFixed(2)}`, () => {
+    const shape = getRoundedPolygonShape(offsetOutline(base, outerPad), 0.34);
+    const hole = new THREE.Path();
+    buildRoundedPolygonPoints(offsetOutline(base, innerPad), 0.14, hole);
+    shape.holes.push(hole);
+    return extrudeFlat(shape, height, 0.042, 0.036, 5);
   });
-  extruded.rotateX(Math.PI / 2);
-  const g = toCreasedNormals(extruded, 0.6);
-  geomCache.set(key, g);
-  return g;
+}
+
+function getOutlineSlabGeometry(base: Outline, pad: number, height: number) {
+  return cachedGeometry(`oslab_${base.join('_')}_${pad.toFixed(2)}_${height.toFixed(2)}`, () =>
+    extrudeFlat(
+      getRoundedPolygonShape(offsetOutline(base, pad), Math.max(0.14, 0.28 + pad * 0.1)),
+      height,
+      Math.min(0.03, height * 0.22),
+      Math.min(0.03, height * 0.22),
+      2
+    )
+  );
+}
+
+export function getAliceCaseFrameGeometry(outerPad: number, innerPad: number, height: number): THREE.BufferGeometry {
+  return getOutlineFrameGeometry(ALICE_OUTLINE, outerPad, innerPad, height);
 }
 
 export function getAliceSlabGeometry(pad: number, height: number): THREE.BufferGeometry {
-  const key = `alice_slab_${pad.toFixed(2)}_${height.toFixed(2)}`;
-  const cached = geomCache.get(key);
-  if (cached) return cached;
+  return getOutlineSlabGeometry(ALICE_OUTLINE, pad, height);
+}
 
-  const shape = getRoundedPolygonShape(getAlicePoints(pad), Math.max(0.14, 0.28 + pad * 0.1));
-  const extruded = new THREE.ExtrudeGeometry(shape, {
-    depth: height,
-    bevelEnabled: true,
-    bevelThickness: Math.min(0.03, height * 0.22),
-    bevelSize: Math.min(0.03, height * 0.22),
-    bevelSegments: 2,
-    curveSegments: 8,
-  });
-  extruded.rotateX(Math.PI / 2);
-  const g = toCreasedNormals(extruded, 0.6);
-  geomCache.set(key, g);
-  return g;
+/** Case wall around one section, following its outline when it has one. */
+export function getSectionFrame(sec: LayoutSection, outerPad: number, innerPad: number, height: number): THREE.BufferGeometry {
+  if (sec.outline) return getOutlineFrameGeometry(sec.outline, outerPad, innerPad, height);
+  return getCaseFrameGeometry(sec.width + outerPad * 2, sec.depth + outerPad * 2, sec.width + innerPad * 2, sec.depth + innerPad * 2, height, 0.34);
+}
+
+/** Flat part under one section (plate, foam, case floor). `pad` is how far it reaches past the keys. */
+export function getSectionSlab(sec: LayoutSection, pad: number, height: number, radius = 0.14): THREE.BufferGeometry {
+  if (sec.outline) return getOutlineSlabGeometry(sec.outline, pad, height);
+  return getRoundedSlabGeometry(sec.width + pad * 2, sec.depth + pad * 2, height, radius);
 }

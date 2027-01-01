@@ -121,6 +121,30 @@ export function Block({ w, d, y0, y1, color, r = 1.5, w1 = w, d1 = d, x = 0, z =
   );
 }
 
+export type Pt3 = [number, number, number];
+
+/** One flat face in space, shaded by which way it points. Used for cut and sloped moulded walls. */
+export function Facet({ pts, color, edge = 0, shade = 0 }: { pts: Pt3[]; color: string; edge?: number; shade?: number }) {
+  const [a, b, c] = pts;
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const len = Math.hypot(n[0], n[1], n[2]) || 1;
+  // Only faces turned toward the viewer are ever drawn, so flip the normal to match.
+  const flip = n[0] + n[1] + n[2] < 0 ? -1 : 1;
+  n = n.map((k) => (k / len) * flip);
+  const dark = luminance(color) < 0.3;
+  const light = n[1] * (dark ? 0.2 : 0.26) - n[2] * (dark ? -0.04 : 0.06) - n[0] * (dark ? 0.16 : 0.28) + shade;
+  const fill = tone(color, Math.max(-0.85, Math.min(0.85, light)));
+  const d = toPath(pts.map((q) => project(q[0], q[1], q[2])));
+  return (
+    <>
+      <path d={d} fill={fill} stroke={fill} strokeWidth="0.28" strokeLinejoin="round" />
+      {edge > 0 && <path d={d} stroke="#fff" strokeOpacity={edge} strokeWidth="0.22" strokeLinejoin="round" />}
+    </>
+  );
+}
+
 /** An upright extrusion of any outline, drawn face by face. Used for cross stems. */
 export function Prism({ outline, y0, y1, color }: { outline: Pt[]; y0: number; y1: number; color: string }) {
   const faces = outline
