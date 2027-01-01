@@ -46,6 +46,7 @@ export function DeskmatLayer({ config, totalWidth, totalDepth }: DeskmatLayerPro
     <group position={[0, matY, 0]}>
       <mesh geometry={geom} receiveShadow position={[0, 0, 0]}>
         <meshStandardMaterial
+          key={config.deskmat.material}
           map={texture ?? undefined}
           color={texture ? '#FFFFFF' : config.deskmat.color}
           roughness={matSpec.roughness}

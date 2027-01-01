@@ -12,6 +12,8 @@
     "audio:build": "node scripts/build-audio-sprites.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource-variable/national-park": "^6.0.2",
     "@react-three/drei": "^9.117.3",
     "@react-three/fiber": "^8.17.10",
     "lucide-react": "^0.460.0",

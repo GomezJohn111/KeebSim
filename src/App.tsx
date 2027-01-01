@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
+import { CSSProperties, useEffect } from 'react';
 import { soundEngine } from './audio/soundEngine';
 import { BottomBar } from './components/BottomBar';
 import { CreditsModal } from './components/CreditsModal';
-import { InspectorSidebar } from './components/InspectorSidebar';
+import { CustomizerPanel } from './components/CustomizerPanel';
 import { SaveShareModal } from './components/SaveShareModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { SoundTestOverlay } from './components/SoundTestOverlay';
@@ -25,6 +25,8 @@ const CAM_KEYS: Record<string, CameraPreset> = {
 export function App() {
   const theme = useKeyboardStore((s) => s.theme);
   const switchId = useKeyboardStore((s) => s.config.switch.id);
+  const accent = useKeyboardStore((s) => s.config.keycaps.colors.accent);
+  const config = useKeyboardStore((s) => s.config);
 
   useEffect(() => {
     document.documentElement.classList.toggle('theme-dark', theme === 'dark');
@@ -35,6 +37,22 @@ export function App() {
     const sw = getSwitchById(switchId);
     soundEngine.preloadPack(sw.baseSamplePack);
   }, [switchId]);
+
+  // Render this build's strikes while nothing else is happening, so its first key press is instant
+  useEffect(() => {
+    const id = setTimeout(() => soundEngine.prepare(config), 250);
+    return () => clearTimeout(id);
+  }, [config]);
+
+  // A clicked control shouldn't hold on to the keyboard: typing always belongs to the board
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const el = document.activeElement;
+      if (e.detail > 0 && (el instanceof HTMLButtonElement || (el instanceof HTMLInputElement && el.type === 'range'))) el.blur();
+    };
+    window.addEventListener('click', onClick);
+    return () => window.removeEventListener('click', onClick);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -99,7 +117,6 @@ export function App() {
       }
 
       if (e.repeat) return;
-      if (e.key === 'Tab' && state.uiMode === 'build' && state.activeTab === 'switches') return;
 
       const cfg = state.getEffectiveConfig();
       const layout = getLayoutGeometry(cfg.layout, cfg.hasKnob);
@@ -135,10 +152,10 @@ export function App() {
   }, []);
 
   return (
-    <main className="relative w-full h-full overflow-hidden outline-none border-0">
+    <main className="relative w-full h-full overflow-hidden" style={{ '--build': accent } as CSSProperties}>
       <KeyboardScene />
       <TopBar />
-      <InspectorSidebar />
+      <CustomizerPanel />
       <BottomBar />
       <SoundTestOverlay />
       <SaveShareModal />

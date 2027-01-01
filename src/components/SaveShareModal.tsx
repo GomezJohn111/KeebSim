@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Download, Link2, Trash2, X } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { computeAcousticProfile } from '../audio/acousticProfile';
 import { useKeyboardStore } from '../store/useKeyboardStore';
 import { formatSpecSheetText } from '../utils/share';
 import { renderSpecCardDataUrl } from '../utils/specCard';
+import { getSwitchById } from '../data/catalog';
+import { Button, IconButton, Modal } from './ui';
 
 export function SaveShareModal() {
   const open = useKeyboardStore((s) => s.saveModalOpen);
@@ -58,115 +60,64 @@ export function SaveShareModal() {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/32 backdrop-blur-sm"
-      onClick={(e) => e.target === e.currentTarget && setSaveModalOpen(false)}
-    >
-      <div className="hig-material-strong rounded-[26px] w-full max-w-2xl max-h-[88vh] overflow-y-auto keeb-scroll p-6 space-y-5">
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="font-display font-bold text-[20px] tracking-[-0.02em] text-[var(--text)]">
-              Save & Share
-            </h2>
-            <p className="text-[12.5px] text-[var(--text-subtle)] mt-0.5">
-              Saved privately in your browser — share via instant link or PNG spec card.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSaveModalOpen(false)}
-            className="p-1.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--surface-hover)] text-[var(--text-muted)] cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <Modal title="Share this build" width={640} onClose={() => setSaveModalOpen(false)}>
+      {specCardUrl && <img src={specCardUrl} alt={`Spec card for ${buildName || config.name}`} className="block h-auto w-full rounded-[10px] shadow-[0_0_0_1px_var(--line)]" />}
 
-        {specCardUrl && (
-          <div className="rounded-2xl overflow-hidden border border-[var(--border)] bg-[#F5F5F7]">
-            <img src={specCardUrl} alt="KeebSim Build Spec Card preview" className="w-full h-auto block" />
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={handleCopyUrl}
-            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-[12.5px] font-semibold transition cursor-pointer"
-          >
-            {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
-            {copiedUrl ? 'Link Copied' : 'Copy Share Link'}
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadPng}
-            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-full hig-group text-[var(--text)] text-[12.5px] font-semibold hover:bg-[var(--surface-solid)] transition cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Download PNG
-          </button>
-          <button
-            type="button"
-            onClick={handleCopySpec}
-            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-full hig-group text-[var(--text)] text-[12.5px] font-semibold hover:bg-[var(--surface-solid)] transition cursor-pointer"
-          >
-            {copiedText ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            {copiedText ? 'Copied Specs' : 'Copy Spec Text'}
-          </button>
-        </div>
-
-        <div className="pt-3 border-t hig-divider space-y-2.5">
-          <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-subtle)] px-1">
-            Browser Library
-          </div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={buildName}
-              onChange={(e) => setBuildName(e.target.value)}
-              placeholder="e.g., Late-Night Creamy 75%"
-              className="flex-1 px-3.5 py-2 rounded-full hig-group text-[13px] text-[var(--text)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
-            />
-            <button
-              type="button"
-              onClick={() => saveCurrentBuild(buildName)}
-              className="px-5 py-2 rounded-full bg-[var(--text)] text-[var(--bg)] text-[12.5px] font-semibold hover:opacity-90 transition cursor-pointer"
-            >
-              Save
-            </button>
-          </div>
-        </div>
-
-        {savedBuilds.length > 0 && (
-          <div className="hig-group divide-y hig-divider max-h-44 overflow-y-auto keeb-scroll">
-            {savedBuilds.map((b) => (
-              <div key={b.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    loadSavedBuild(b.id);
-                    setSaveModalOpen(false);
-                  }}
-                  className="flex-1 text-left cursor-pointer min-w-0"
-                >
-                  <div className="text-[12.5px] font-semibold text-[var(--text)] truncate">{b.name}</div>
-                  <div className="text-[10.5px] text-[var(--text-subtle)]">
-                    {b.config.layout.toUpperCase()} · {b.config.case.material} · {b.config.plate} · {b.config.switch.id}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteSavedBuild(b.id)}
-                  className="p-1.5 rounded-full text-[var(--text-subtle)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                  aria-label={`Delete ${b.name}`}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button primary onClick={handleCopyUrl}>
+          {copiedUrl ? 'Link copied' : 'Copy link'}
+        </Button>
+        <Button onClick={handleDownloadPng}>Download image</Button>
+        <Button onClick={handleCopySpec}>{copiedText ? 'Parts list copied' : 'Copy parts list'}</Button>
       </div>
-    </div>
+
+      <form
+        className="mt-7"
+        onSubmit={(e) => {
+          e.preventDefault();
+          saveCurrentBuild(buildName);
+        }}
+      >
+        <label htmlFor="build-name" className="text-[13px] font-semibold">
+          Save it in this browser
+        </label>
+        <div className="mt-2 flex gap-2">
+          <input
+            id="build-name"
+            type="text"
+            value={buildName}
+            onChange={(e) => setBuildName(e.target.value)}
+            placeholder="Name this build"
+            className="h-8 min-w-0 flex-1 rounded-lg bg-fill px-3 text-[13px] placeholder:text-subtle"
+          />
+          <button type="submit" className="h-8 rounded-lg bg-fill px-4 text-[13px] font-medium hover:bg-fill-strong">
+            Save
+          </button>
+        </div>
+      </form>
+
+      {savedBuilds.length > 0 && (
+        <ul className="mt-3 max-h-44 overflow-y-auto scroll-thin">
+          {savedBuilds.map((b) => (
+            <li key={b.id} className="flex items-center gap-2 border-t border-line first:border-t-0">
+              <button
+                type="button"
+                onClick={() => {
+                  loadSavedBuild(b.id);
+                  setSaveModalOpen(false);
+                }}
+                className="min-w-0 flex-1 py-2 text-left"
+              >
+                <span className="block truncate text-[13px] font-medium">{b.name}</span>
+                <span className="block truncate text-[12px] text-subtle">{getSwitchById(b.config.switch.id).name}</span>
+              </button>
+              <IconButton label={`Delete ${b.name}`} onClick={() => deleteSavedBuild(b.id)}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
   );
 }

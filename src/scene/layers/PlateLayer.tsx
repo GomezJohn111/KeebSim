@@ -45,6 +45,7 @@ export function PlateLayer({ config, layout, offset }: PlateLayerProps) {
 
   const mat = (
     <meshStandardMaterial
+      key={String(Boolean(carbonTex))}
       map={carbonTex ?? undefined}
       color={carbonTex ? '#FFFFFF' : spec.color}
       metalness={spec.metalness}

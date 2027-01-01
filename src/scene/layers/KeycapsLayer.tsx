@@ -5,8 +5,8 @@ import { soundEngine } from '../../audio/soundEngine';
 import { useKeyboardStore } from '../../store/useKeyboardStore';
 import { ArtisanId, KeyboardConfig, KeyDef, LayoutGeometry } from '../../types/keyboard';
 import { keyStateBus } from '../../utils/keyStateBus';
-import { getKeycapBodyGeometry, getKeycapTopPlaneGeometry, UNIT } from '../geometries';
-import { getKeycapLegendTexture } from '../textures';
+import { getKeycapBodyGeometry, getKnobGeometry, UNIT } from '../geometries';
+import { getGrainTexture, getKeycapLegendTexture } from '../textures';
 
 interface KeycapsLayerProps {
   layout: LayoutGeometry;
@@ -40,11 +40,11 @@ function contrastLegend(hex: string, preferred: string): string {
 }
 
 function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
+  const base = useMemo(() => getKeycapBodyGeometry(id === 'obsidian-peak' ? 'xda' : 'oem', 1, 1, 1), [id]);
   if (id === 'resin-koi') {
     return (
       <group position={[0, 0, 0]}>
-        <mesh castShadow receiveShadow position={[0, 0.26, 0]}>
-          <boxGeometry args={[0.84, 0.52, 0.84]} />
+        <mesh castShadow receiveShadow geometry={base}>
           <meshPhysicalMaterial
             color="#D4F0F8"
             transparent
@@ -68,8 +68,7 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
   if (id === 'brass-paw') {
     return (
       <group position={[0, 0, 0]}>
-        <mesh castShadow receiveShadow position={[0, 0.24, 0]}>
-          <boxGeometry args={[0.82, 0.48, 0.82]} />
+        <mesh castShadow receiveShadow geometry={base}>
           <meshStandardMaterial color="#C8A252" metalness={0.92} roughness={0.22} />
         </mesh>
         <mesh position={[0, 0.5, 0.1]}>
@@ -93,8 +92,7 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
   if (id === 'titanium-geo') {
     return (
       <group position={[0, 0, 0]}>
-        <mesh castShadow receiveShadow position={[0, 0.22, 0]}>
-          <boxGeometry args={[0.82, 0.44, 0.82]} />
+        <mesh castShadow receiveShadow geometry={base}>
           <meshStandardMaterial color="#586372" metalness={0.9} roughness={0.26} />
         </mesh>
         <mesh castShadow position={[0, 0.52, 0]} rotation={[0.2, 0.78, 0.1]}>
@@ -106,12 +104,11 @@ function ArtisanEscSculpt({ id }: { id: ArtisanId }) {
   }
   return (
     <group position={[0, 0, 0]}>
-      <mesh castShadow receiveShadow position={[0, 0.19, 0]}>
-        <boxGeometry args={[0.82, 0.38, 0.82]} />
+      <mesh castShadow receiveShadow geometry={base}>
         <meshStandardMaterial color="#21242A" roughness={0.72} metalness={0.1} />
       </mesh>
       <mesh castShadow position={[0, 0.58, 0]}>
-        <coneGeometry args={[0.36, 0.48, 4]} />
+        <coneGeometry args={[0.3, 0.48, 5]} />
         <meshStandardMaterial color="#343942" roughness={0.62} metalness={0.15} flatShading />
       </mesh>
       <mesh position={[0, 0.73, 0]}>
@@ -159,13 +156,6 @@ function SingleKeycap({
     [config.keycaps.profile, keyDef.width, keyDef.height, keyDef.row, isSpacebar]
   );
 
-  const topGeom = useMemo(
-    () => getKeycapTopPlaneGeometry(config.keycaps.profile, keyDef.width, keyDef.height, keyDef.row, isSpacebar),
-    [config.keycaps.profile, keyDef.width, keyDef.height, keyDef.row, isSpacebar]
-  );
-
-  const topH = (bodyGeom.userData.topHeight as number) ?? 0.44;
-
   const legendTex = useMemo(() => {
     if (isArtisan) return null;
     return getKeycapLegendTexture(
@@ -177,7 +167,7 @@ function SingleKeycap({
       baseColor,
       legendColor,
       keyDef.width,
-      keyDef.height
+      bodyGeom.userData.topAspect as number
     );
   }, [
     isArtisan,
@@ -189,11 +179,12 @@ function SingleKeycap({
     baseColor,
     legendColor,
     keyDef.width,
-    keyDef.height,
+    bodyGeom,
   ]);
 
-  const roughness = config.keycaps.material === 'pbt' ? 0.68 : 0.28;
-  const metalness = config.keycaps.material === 'pbt' ? 0.02 : 0.05;
+  const isPbt = config.keycaps.material === 'pbt';
+  const surface = bodyGeom.userData.surface as (x: number, z: number) => number;
+  const grain = useMemo(() => (isPbt ? getGrainTexture('keycap') : null), [isPbt]);
 
   useFrame((_, delta) => {
     if (!ref.current) return;
@@ -261,26 +252,21 @@ function SingleKeycap({
         ) : (
           <>
             <mesh geometry={bodyGeom} castShadow receiveShadow>
-              <meshStandardMaterial
-                color={baseColor}
-                roughness={roughness}
-                metalness={metalness}
+              <meshPhysicalMaterial
+                map={legendTex}
+                bumpMap={grain}
+                bumpScale={isPbt ? 0.35 : 0}
+                roughness={isPbt ? 0.66 : 0.36}
+                clearcoat={isPbt ? 0 : 0.35}
+                clearcoatRoughness={0.3}
+                specularIntensity={isPbt ? 0.55 : 0.9}
               />
             </mesh>
-            {legendTex && (
-              <mesh geometry={topGeom}>
-                <meshStandardMaterial
-                  map={legendTex}
-                  roughness={roughness}
-                  metalness={metalness}
-                />
-              </mesh>
-            )}
-            {/* Physical 3D tactile homing bars on F, J, and Numpad 5 */}
+            {/* Raised homing bars on F, J and numpad 5 */}
             {hasHomingBar && (
-              <mesh position={[0, topH + 0.008, 0.2]} castShadow>
-                <boxGeometry args={[0.24, 0.022, 0.036]} />
-                <meshStandardMaterial color={baseColor} roughness={0.48} />
+              <mesh position={[0, surface(0, 0.17) + 0.002, 0.17]} rotation={[0, 0, Math.PI / 2]}>
+                <capsuleGeometry args={[0.014, 0.17, 4, 10]} />
+                <meshStandardMaterial color={baseColor} roughness={isPbt ? 0.6 : 0.36} />
               </mesh>
             )}
           </>
@@ -331,7 +317,7 @@ function RotaryKnob({
     soundEngine.playKnobDetent();
   };
 
-  const flutes = useMemo(() => Array.from({ length: 16 }).map((_, i) => (i / 16) * Math.PI * 2), []);
+  const knobGeom = useMemo(() => getKnobGeometry(), []);
   const hScale = isLowProfile ? 0.62 : 1;
 
   return (
@@ -342,24 +328,16 @@ function RotaryKnob({
       onClick={handleClick}
       onWheel={handleWheel}
     >
-      <mesh castShadow receiveShadow position={[0, 0.22, 0]}>
-        <cylinderGeometry args={[0.365, 0.385, 0.44, 28]} />
-        <meshStandardMaterial color={color} metalness={0.88} roughness={0.26} />
+      <mesh castShadow receiveShadow geometry={knobGeom}>
+        <meshStandardMaterial color={color} metalness={0.9} roughness={0.3} />
       </mesh>
-      {/* Fluted knurling ridges */}
-      {flutes.map((ang, i) => (
-        <mesh
-          key={i}
-          position={[Math.cos(ang) * 0.37, 0.22, Math.sin(ang) * 0.37]}
-          rotation={[0, -ang, 0]}
-        >
-          <boxGeometry args={[0.025, 0.4, 0.04]} />
-          <meshStandardMaterial color={color} metalness={0.92} roughness={0.2} />
-        </mesh>
-      ))}
-      <mesh position={[0, 0.45, 0.2]}>
-        <boxGeometry args={[0.045, 0.028, 0.16]} />
-        <meshStandardMaterial color="#FFFFFF" roughness={0.28} />
+      <mesh position={[0, 0.404, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.3, 0.306, 48]} />
+        <meshStandardMaterial color="#000000" transparent opacity={0.28} />
+      </mesh>
+      <mesh position={[0, 0.404, -0.23]}>
+        <cylinderGeometry args={[0.022, 0.022, 0.006, 16]} />
+        <meshStandardMaterial color="#1A1B1E" roughness={0.5} />
       </mesh>
     </group>
   );
@@ -385,7 +363,7 @@ export function KeycapsLayer({
     groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, baseY + offset, k);
   });
 
-  const knobColor = config.case.color === '#ECECE7' ? '#C8A559' : config.keycaps.colors.accent;
+  const knobColor = config.case.material === 'wood' ? '#C9A86A' : config.case.color;
 
   return (
     <group ref={groupRef} position={[0, baseY, 0]}>

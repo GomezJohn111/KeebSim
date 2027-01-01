@@ -226,6 +226,45 @@ function mapDisplayLabel(
   return label;
 }
 
+/** National Park is drawn from routed trail signs, the closest relative of the engraved lettering on classic keycaps. */
+export const LEGEND_FONT = '"National Park Variable", "Helvetica Neue", Arial, sans-serif';
+const SYMBOL_FONT = '-apple-system, "Segoe UI Symbol", "DejaVu Sans", sans-serif';
+
+function drawArrow(ctx: CanvasRenderingContext2D, glyph: string, x: number, y: number, r: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate({ '▲': 0, '▶': Math.PI / 2, '▼': Math.PI, '◀': -Math.PI / 2 }[glyph] ?? 0);
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.lineTo(r * 0.95, r * 0.7);
+  ctx.lineTo(-r * 0.95, r * 0.7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Fine surface grain for bead-blasted metal and textured PBT. */
+export function getGrainTexture(kind: 'keycap' | 'metal'): THREE.CanvasTexture {
+  const key = `grain_${kind}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+  const [c, ctx] = makeCanvas(256, 256);
+  const img = ctx.createImageData(256, 256);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 128 + (Math.random() - 0.5) * 150;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.setScalar(kind === 'keycap' ? 2.2 : 1.6);
+  tex.channel = kind === 'keycap' ? 1 : 0;
+  tex.anisotropy = 8;
+  textureCache.set(key, tex);
+  return tex;
+}
+
 export function getKeycapLegendTexture(
   code: string,
   label: string,
@@ -235,73 +274,62 @@ export function getKeycapLegendTexture(
   capHex: string,
   legendHex: string,
   widthU: number,
-  heightU: number
+  topAspect: number
 ): THREE.CanvasTexture {
   const displayLabel = mapDisplayLabel(code, label, osLegends, legendStyle);
-  const key = `kc_${code}_${displayLabel}_${subLabel ?? ''}_${legendStyle}_${osLegends}_${capHex}_${legendHex}_${widthU}_${heightU}`;
+  const key = `kc_${code}_${displayLabel}_${subLabel ?? ''}_${legendStyle}_${osLegends}_${capHex}_${legendHex}_${widthU}_${topAspect.toFixed(2)}`;
   const cached = textureCache.get(key);
   if (cached) return cached;
 
-  const aspect = Math.max(0.75, Math.min(4.5, widthU / heightU));
-  const w = Math.round(256 * aspect);
   const h = 256;
-  const [c, ctx] = makeCanvas(Math.min(w, 640), h);
+  const [c, ctx] = makeCanvas(Math.round(Math.min(1280, h * topAspect)), h);
   const cw = c.width;
   const ch = c.height;
 
+  // The cap color runs to every edge: the side walls sample the border of this texture.
   ctx.fillStyle = capHex;
   ctx.fillRect(0, 0, cw, ch);
-
-  const grad = ctx.createRadialGradient(cw * 0.5, ch * 0.45, ch * 0.1, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.68);
-  grad.addColorStop(0, 'rgba(255,255,255,0.065)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.075)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, cw, ch);
-
-  const sfFont = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Inter", sans-serif';
 
   if (legendStyle !== 'blank' && displayLabel) {
     ctx.fillStyle = legendHex;
     ctx.textBaseline = 'middle';
 
     const isIcon = /^[⌘⌥⇧⌫↵⇥⇪⌃▲▼◀▶]$/.test(displayLabel);
-    const isAlphaSingle = displayLabel.length === 1 && !subLabel && !isIcon;
+    const isArrow = /^[▲▼◀▶]$/.test(displayLabel);
+    const draw = (text: string, size: number, x: number, y: number, weight = 500, family = LEGEND_FONT) => {
+      ctx.font = `${weight} ${Math.round(ch * size)}px ${family}`;
+      ctx.fillText(text, x, ch * y);
+    };
+    // Margins are measured from the cap's own height so legends line up across key widths.
+    const left = ch * 0.17;
 
-    if (legendStyle === 'minimal' || isIcon) {
+    if (isArrow) {
+      drawArrow(ctx, displayLabel, cw / 2, ch / 2, ch * 0.13);
+    } else if (isIcon) {
       ctx.textAlign = 'center';
-      if (isIcon) {
-        ctx.font = `500 ${Math.round(ch * 0.36)}px ${sfFont}`;
-        ctx.fillText(displayLabel, cw * 0.5, ch * 0.52);
-      } else if (displayLabel.length > 1) {
-        ctx.font = `600 ${Math.round(ch * 0.185)}px ${sfFont}`;
-        ctx.fillText(displayLabel.slice(0, 4), cw * 0.5, ch * 0.52);
-      } else {
-        ctx.font = `600 ${Math.round(ch * 0.34)}px ${sfFont}`;
-        ctx.fillText(displayLabel, cw * 0.5, ch * 0.5);
-      }
+      draw(displayLabel, 0.36, cw / 2, 0.52, 500, SYMBOL_FONT);
+    } else if (legendStyle === 'minimal') {
+      ctx.textAlign = 'center';
+      draw(displayLabel.slice(0, 4), displayLabel.length > 1 ? 0.2 : 0.36, cw / 2, 0.52);
     } else if (subLabel) {
       ctx.textAlign = 'left';
-      ctx.font = `600 ${Math.round(ch * 0.21)}px ${sfFont}`;
-      ctx.globalAlpha = 0.7;
-      ctx.fillText(subLabel, cw * 0.19, ch * 0.31);
-      ctx.globalAlpha = 1;
-      ctx.font = `600 ${Math.round(ch * 0.27)}px ${sfFont}`;
-      ctx.fillText(displayLabel, cw * 0.19, ch * 0.63);
-    } else if (isAlphaSingle) {
+      draw(subLabel, 0.27, left, 0.28);
+      draw(displayLabel, 0.29, left, 0.69);
+    } else if (displayLabel.length === 1) {
       ctx.textAlign = 'left';
-      ctx.font = `600 ${Math.round(ch * 0.33)}px ${sfFont}`;
-      ctx.fillText(displayLabel, cw * 0.2, ch * 0.4);
+      draw(displayLabel, 0.42, left, 0.35);
     } else {
-      ctx.textAlign = widthU >= 1.5 ? 'left' : 'center';
-      const fontSize = displayLabel.length >= 6 ? 0.165 : displayLabel.length >= 4 ? 0.185 : 0.22;
-      ctx.font = `600 ${Math.round(ch * fontSize)}px ${sfFont}`;
-      ctx.fillText(displayLabel, widthU >= 1.5 ? cw * 0.14 : cw * 0.5, ch * 0.45);
+      ctx.textAlign = 'left';
+      const text = /^[A-Z]{3,}$/.test(displayLabel) ? displayLabel[0] + displayLabel.slice(1).toLowerCase() : displayLabel;
+      ctx.font = `500 ${Math.round(ch * 0.235)}px ${LEGEND_FONT}`;
+      const fit = Math.min(1, (cw - left * 1.6) / ctx.measureText(text).width);
+      draw(text, 0.235 * fit, left, 0.33);
     }
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
 
   if (textureCache.size > 540) {

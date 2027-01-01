@@ -2,22 +2,42 @@ import { getSwitchById } from '../data/catalog';
 import { getLayoutGeometry } from '../data/layouts';
 import { AutoPlayPattern, KeyboardConfig, KeyDef } from '../types/keyboard';
 import { computeAcousticProfile } from './acousticProfile';
+import { KeySize, keyVoice, renderClick, renderStrike, StrikeKind } from './modalSynth';
+
+/** [start, duration, time of the impact within the slice], in seconds. */
+type Slice = [number, number, number];
+
+interface KeySlices {
+  down: Slice;
+  up: Slice;
+}
 
 interface SpriteManifestEntry {
   file: string;
-  alphaDown: [number, number][];
-  alphaUp: [number, number][];
-  spaceDown: [number, number];
-  spaceUp: [number, number];
-  enterDown: [number, number];
-  enterUp: [number, number];
-  shiftDown: [number, number];
-  shiftUp: [number, number];
-  backspaceDown: [number, number];
-  backspaceUp: [number, number];
+  alpha: KeySlices[];
+  space: KeySlices;
+  enter: KeySlices;
+  shift: KeySlices;
+  backspace: KeySlices;
 }
 
 type SpriteManifest = Record<string, SpriteManifestEntry>;
+
+/** Where the alignment marker sits at the head of every sprite (see scripts/build-audio-sprites.mjs). */
+const MARKER_SEC = 0.03;
+const STRIKE_VARIANTS = 4;
+/** The strike model already carries most of a build's tone, so the EQ only needs to lean the recording toward it. */
+const EQ_AMOUNT = 0.45;
+const MAKEUP = 2.8;
+
+/** MP3 decoders disagree about how much silence they leave at the start, so measure it. */
+function measureDecoderDelay(buffer: AudioBuffer): number {
+  const data = buffer.getChannelData(0);
+  const end = Math.min(data.length, Math.floor(buffer.sampleRate * 0.13));
+  let peak = 0;
+  for (let i = 1; i < end; i++) if (Math.abs(data[i]) > Math.abs(data[peak])) peak = i;
+  return Math.max(0, peak / buffer.sampleRate - MARKER_SEC);
+}
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -36,8 +56,31 @@ class SoundEngine {
   private lastIrKey = '';
   private volume = 0.8;
   private muted = false;
-  private alphaIdx = 0;
+  private decoderDelay = new Map<string, number>();
+  private strikes = new Map<string, AudioBuffer>();
+  private strikeConfig = '';
+  private strikeIdx = 0;
+  private lastDownAt = 0;
   private autoPlayTimers: number[] = [];
+
+  /** Leaves everything under 0.7 untouched and rounds off peaks above it, so chords never clip. */
+  private createSoftCeiling(ctx: AudioContext, input: AudioNode): AudioNode {
+    const RANGE = 4;
+    const KNEE = 0.7;
+    const curve = new Float32Array(8193);
+    for (let i = 0; i < curve.length; i++) {
+      const x = ((i / (curve.length - 1)) * 2 - 1) * RANGE;
+      const a = Math.abs(x);
+      const y = a <= KNEE ? a : KNEE + (0.98 - KNEE) * Math.tanh((a - KNEE) / (0.98 - KNEE));
+      curve[i] = Math.sign(x) * y;
+    }
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = curve;
+    const scale = ctx.createGain();
+    scale.gain.value = 1 / RANGE;
+    input.connect(scale).connect(shaper);
+    return shaper;
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -49,11 +92,12 @@ class SoundEngine {
       this.ctx = new AudioCtx();
 
       this.compressor = this.ctx.createDynamicsCompressor();
-      this.compressor.threshold.value = -10;
-      this.compressor.knee.value = 18;
-      this.compressor.ratio.value = 4;
-      this.compressor.attack.value = 0.002;
-      this.compressor.release.value = 0.08;
+      // Slow enough to leave the attack of each key alone; it only catches stacked keys.
+      this.compressor.threshold.value = -9;
+      this.compressor.knee.value = 9;
+      this.compressor.ratio.value = 3;
+      this.compressor.attack.value = 0.006;
+      this.compressor.release.value = 0.09;
 
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.muted ? 0 : this.volume;
@@ -70,7 +114,7 @@ class SoundEngine {
       this.reverbReturn.connect(this.masterGain);
 
       this.masterGain.connect(this.compressor);
-      this.compressor.connect(this.analyser);
+      this.createSoftCeiling(this.ctx, this.compressor).connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
 
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
@@ -94,6 +138,7 @@ class SoundEngine {
     try {
       const copy = ab.slice(0);
       const decoded = await this.ctx.decodeAudioData(copy);
+      this.decoderDelay.set(packId, measureDecoderDelay(decoded));
       this.buffers.set(packId, decoded);
     } catch {
       // procedural fallback remains active
@@ -116,16 +161,31 @@ class SoundEngine {
     if (key === this.lastIrKey) return;
     this.lastIrKey = key;
 
-    const len = Math.max(256, Math.floor((ctx.sampleRate * decayMs) / 1000));
-    const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    // Desk and near-wall reflections, then a short diffuse tail that loses its highs first.
+    const rate = ctx.sampleRate;
+    const len = Math.max(256, Math.floor((rate * decayMs * 1.6) / 1000));
+    const ir = ctx.createBuffer(2, len, rate);
+    const reflections = [
+      [0.0011, 0.5],
+      [0.0027, 0.34],
+      [0.0049, 0.24],
+      [0.0083, 0.15],
+    ];
     for (let ch = 0; ch < 2; ch++) {
       const out = ir.getChannelData(ch);
-      let prev = 0;
+      let low = 0;
       for (let i = 0; i < len; i++) {
-        const env = Math.pow(1 - i / len, 2.7);
-        const white = Math.random() * 2 - 1;
-        prev = prev * (0.68 - brightHint * 0.25) + white * (0.32 + brightHint * 0.25);
-        out[i] = prev * env * 0.52;
+        const t = i / len;
+        const cutoff = (0.22 + brightHint * 0.4) * Math.pow(1 - t, 1.5) + 0.03;
+        low += (Math.random() * 2 - 1 - low) * cutoff;
+        out[i] = low * Math.exp(-5.5 * t) * (1 - t) * 0.3 * Math.min(1, i / (rate * 0.0015));
+      }
+      for (const [time, gain] of reflections) {
+        const at = Math.floor(rate * time * (ch === 0 ? 1 : 1.19));
+        if (at + 1 < len) {
+          out[at] += gain * 0.6;
+          out[at + 1] += gain * 0.4;
+        }
       }
     }
     this.convolver.buffer = ir;
@@ -200,18 +260,74 @@ class SoundEngine {
     return true;
   }
 
-  private pickSlice(packId: string, code: string, isDown: boolean): [number, number] | null {
+  private pickSlices(packId: string, code: string): KeySlices | null {
     const entry = this.manifest?.[packId];
     if (!entry) return null;
-    if (code === 'Space') return isDown ? entry.spaceDown : entry.spaceUp;
-    if (code === 'Enter' || code === 'NumpadEnter') return isDown ? entry.enterDown : entry.enterUp;
-    if (code === 'ShiftLeft' || code === 'ShiftRight') return isDown ? entry.shiftDown : entry.shiftUp;
-    if (code === 'Backspace') return isDown ? entry.backspaceDown : entry.backspaceUp;
-    const pool = isDown ? entry.alphaDown : entry.alphaUp;
-    if (!pool.length) return null;
-    const idx = this.alphaIdx % pool.length;
-    if (isDown) this.alphaIdx = (this.alphaIdx + 1) % pool.length;
-    return pool[idx];
+    if (code === 'Space') return entry.space;
+    if (code === 'Enter' || code === 'NumpadEnter') return entry.enter;
+    if (code === 'ShiftLeft' || code === 'ShiftRight') return entry.shift;
+    if (code === 'Backspace') return entry.backspace;
+    // A key always uses the same take, so it keeps its own character from press to press.
+    return entry.alpha[Math.floor(keyVoice(code) * entry.alpha.length)] ?? null;
+  }
+
+  /** Board resonance for the current build, rendered once per key size and cached until the build changes. */
+  private getStrike(ctx: AudioContext, config: KeyboardConfig, size: KeySize, kind: StrikeKind): AudioBuffer {
+    const { case: body, plate, mods, switch: sw, keycaps, formFactor } = config;
+    const key = JSON.stringify([body.material, body.mount, plate, mods, sw, keycaps.profile, keycaps.material, formFactor]);
+    if (key !== this.strikeConfig) {
+      this.strikeConfig = key;
+      this.strikes.clear();
+    }
+    this.strikeIdx = (this.strikeIdx + 1 + Math.floor(Math.random() * (STRIKE_VARIANTS - 1))) % STRIKE_VARIANTS;
+    return this.cachedBuffer(ctx, `${size}_${kind}_${this.strikeIdx}`, () =>
+      renderStrike(config, size, kind, ctx.sampleRate, this.strikeIdx + 1)
+    );
+  }
+
+  /** Render the strikes for a build ahead of time so the first key after a change isn't late. */
+  prepare(config: KeyboardConfig) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    for (const size of ['small', 'large', 'space'] as const) {
+      this.getStrike(ctx, config, size, 'down');
+      this.getStrike(ctx, config, size, 'up');
+    }
+  }
+
+  private cachedBuffer(ctx: AudioContext, key: string, render: () => Float32Array<ArrayBuffer>): AudioBuffer {
+    let buf = this.strikes.get(key);
+    if (!buf) {
+      const data = render();
+      buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+      buf.copyToChannel(data, 0);
+      this.strikes.set(key, buf);
+    }
+    return buf;
+  }
+
+  private playBuffer(
+    ctx: AudioContext,
+    buffer: AudioBuffer,
+    dest: AudioNode,
+    gain: number,
+    at: number,
+    rate = 1,
+    offset = 0,
+    duration?: number
+  ) {
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    g.gain.value = gain;
+    src.connect(g);
+    g.connect(dest);
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
+    };
+    src.start(at, offset, duration);
   }
 
   private panFromKey(keyDef: KeyDef | undefined, totalWidth: number): number {
@@ -222,11 +338,11 @@ class SoundEngine {
 
   private rowPitchFromKey(keyDef: KeyDef | undefined): number {
     if (!keyDef) return 1;
-    if (keyDef.code === 'Space') return 0.83;
-    if (keyDef.hasStabilizer) return 0.93;
-    if (keyDef.row === 0) return 1.03;
-    if (keyDef.row >= 4) return 0.97;
-    return 1.0;
+    // Space, Enter, Shift and Backspace have their own recordings, so they need no extra shift.
+    if (['Space', 'Enter', 'NumpadEnter', 'ShiftLeft', 'ShiftRight', 'Backspace'].includes(keyDef.code)) return 1;
+    if (keyDef.hasStabilizer) return 0.94;
+    const row = keyDef.row === 0 ? 1.02 : keyDef.row >= 4 ? 0.98 : 1;
+    return row * (0.975 + keyVoice(keyDef.code) * 0.05);
   }
 
   playKeyDown(keyDef: KeyDef | undefined, config: KeyboardConfig) {
@@ -312,18 +428,18 @@ class SoundEngine {
     const low = ctx.createBiquadFilter();
     low.type = 'lowshelf';
     low.frequency.value = profile.lowFreq;
-    low.gain.value = profile.lowGainDb;
+    low.gain.value = profile.lowGainDb * EQ_AMOUNT * 0.5;
 
     const mid = ctx.createBiquadFilter();
     mid.type = 'peaking';
     mid.frequency.value = profile.midFreq * (isSpace ? 0.78 : 1);
     mid.Q.value = profile.midQ;
-    mid.gain.value = profile.midGainDb;
+    mid.gain.value = profile.midGainDb * EQ_AMOUNT;
 
     const high = ctx.createBiquadFilter();
     high.type = 'highshelf';
     high.frequency.value = profile.highFreq;
-    high.gain.value = profile.highGainDb;
+    high.gain.value = profile.highGainDb * EQ_AMOUNT;
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
@@ -334,8 +450,13 @@ class SoundEngine {
     panner.pan.value = this.panFromKey(keyDef, layout.totalWidth);
 
     const strokeGain = ctx.createGain();
-    const humanGain = 0.9 + Math.random() * 0.2;
-    strokeGain.gain.value = profile.overallGain * (isDown ? 0.95 : 0.42) * humanGain;
+    // Keys struck in quick succession are struck a little more lightly.
+    const nowMs = performance.now();
+    const gap = nowMs - this.lastDownAt;
+    if (isDown) this.lastDownAt = nowMs;
+    const pace = isDown ? 0.86 + 0.14 * Math.min(1, gap / 220) : 1;
+    const force = pace * (0.9 + Math.random() * 0.2);
+    strokeGain.gain.value = MAKEUP * profile.overallGain * (isDown ? 1 : 0.5) * force;
 
     low.connect(mid);
     mid.connect(high);
@@ -344,18 +465,18 @@ class SoundEngine {
 
     // Dry bus
     const dryGain = ctx.createGain();
-    dryGain.gain.value = 1.0 - profile.cavityWet * 0.35;
+    dryGain.gain.value = 1;
     strokeGain.connect(dryGain);
     dryGain.connect(panner);
     panner.connect(this.masterGain);
 
     // Leak-free wet send into single shared ConvolverNode!
     const wetSend = ctx.createGain();
-    wetSend.gain.value = profile.cavityWet * (isDown ? 0.85 : 0.32);
+    wetSend.gain.value = profile.cavityWet * 0.9;
     strokeGain.connect(wetSend);
     wetSend.connect(this.convolver);
 
-    const cleanupTimer = window.setTimeout(() => {
+    window.setTimeout(() => {
       try {
         low.disconnect();
         mid.disconnect();
@@ -368,119 +489,52 @@ class SoundEngine {
       } catch {
         // already disconnected
       }
-    }, 360);
+    }, 700);
 
-    const humanPitch = 0.975 + Math.random() * 0.05;
-    const sizePitch = this.rowPitchFromKey(keyDef);
-    const rate = profile.pitchMult * humanPitch * sizePitch * (isDown ? 1 : 1.09);
+    const humanPitch = 0.993 + Math.random() * 0.014;
+    const rate = profile.pitchMult * humanPitch * this.rowPitchFromKey(keyDef);
+    const size: KeySize = isSpace ? 'space' : isLargeKey ? 'large' : 'small';
+    const kind: StrikeKind = isDown ? 'down' : 'up';
 
-    // 1. Base recorded sample (if decoded)
+    // 1. The recorded switch
     const buffer = this.buffers.get(sw.baseSamplePack);
-    const slice = this.pickSlice(sw.baseSamplePack, code, isDown);
+    const slices = this.pickSlices(sw.baseSamplePack, code);
+    const slice = slices?.[kind];
+    let impact = 0;
     if (buffer && slice) {
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      src.playbackRate.value = rate;
-      const g = ctx.createGain();
-      g.gain.value = isDown ? 1.15 : 0.82;
-      src.connect(g);
-      g.connect(low);
-      src.onended = () => {
-        src.disconnect();
-        g.disconnect();
-      };
-      src.start(now, slice[0], Math.min(slice[1], Math.max(0.02, buffer.duration - slice[0])));
-    } else {
-      this.synthFallbackBody(ctx, low, now, rate, isDown, isSpace);
+      impact = slice[2] / rate;
+      const start = slice[0] + (this.decoderDelay.get(sw.baseSamplePack) ?? 0);
+      this.playBuffer(ctx, buffer, low, 1, now, rate, start, slice[1]);
     }
 
-    // 2. PE Switch Pad marbly mid-pop transient
-    if (isDown && profile.pePopGain > 0.01) {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      const baseF = (isSpace ? 440 : 620) * (0.94 + Math.random() * 0.12) * profile.pitchMult;
-      osc.frequency.setValueAtTime(baseF * 1.45, now);
-      osc.frequency.exponentialRampToValueAtTime(baseF * 0.62, now + 0.024);
-      g.gain.setValueAtTime(profile.pePopGain * 0.5, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
-      osc.connect(g);
-      g.connect(low);
-      osc.onended = () => {
-        osc.disconnect();
-        g.disconnect();
-      };
-      osc.start(now);
-      osc.stop(now + 0.036);
+    // 2. The board ringing underneath it, lined up with the recorded impact.
+    //    Carries the sound alone until the recording has loaded.
+    const strikeGain = (isDown ? 0.62 : 0.34) * (buffer ? 1 : 1.8) * (0.9 + Math.random() * 0.2);
+    this.playBuffer(ctx, this.getStrike(ctx, config, size, kind), strokeGain, strikeGain, now + impact, 0.99 + Math.random() * 0.02);
+
+    // 3. Click mechanism. Click bars snap both ways; a click jacket only on the way down.
+    if (profile.clickBarGain > 0.05) {
+      const heavy = sw.id !== 'mx-blue';
+      if (isDown || heavy) {
+        const variant = Math.floor(Math.random() * 3);
+        const click = this.cachedBuffer(ctx, `click_${heavy}_${variant}`, () => renderClick(ctx.sampleRate, variant + 1, heavy));
+        const amp = profile.clickBarGain * (isDown ? 0.55 : 0.3) * (heavy ? 1 : 0.5) * force;
+        // The snap happens at actuation, just before the key bottoms out.
+        this.playBuffer(ctx, click, panner, amp, now + Math.max(0, impact - 0.005), 0.96 + Math.random() * 0.08);
+      }
     }
 
-    // 3. Click-bar / click-jacket crisp snap
-    if (profile.clickBarGain > 0.05 && this.noiseBuffer) {
-      const delay = isDown ? 0.002 : 0.004;
-      const ns = ctx.createBufferSource();
-      ns.buffer = this.noiseBuffer;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = (isDown ? 4200 : 4900) * (0.92 + Math.random() * 0.16);
-      bp.Q.value = 2.6;
-      const g = ctx.createGain();
-      const amp = profile.clickBarGain * (isDown ? 0.65 : 0.34);
-      g.gain.setValueAtTime(amp, now + delay);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.016);
-      ns.connect(bp);
-      bp.connect(g);
-      g.connect(panner);
-      ns.onended = () => {
-        ns.disconnect();
-        bp.disconnect();
-        g.disconnect();
-      };
-      ns.start(now + delay);
-      ns.stop(now + delay + 0.02);
-    }
-
-    // 4. Tactile bump micro-thump
+    // 4. Tactile bump: the stem leg knocking past the leaf on the way down
     if (isDown && profile.tactileGain > 0.15) {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(290 * profile.pitchMult, now);
-      osc.frequency.exponentialRampToValueAtTime(115, now + 0.019);
-      g.gain.setValueAtTime(profile.tactileGain * 0.22, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
-      osc.connect(g);
-      g.connect(low);
-      osc.onended = () => {
-        osc.disconnect();
-        g.disconnect();
-      };
-      osc.start(now);
-      osc.stop(now + 0.025);
+      const bump = this.getStrike(ctx, config, size, 'up');
+      this.playBuffer(ctx, bump, strokeGain, profile.tactileGain * 0.16, now, 1.1);
     }
 
-    // 5. Case metallic ping (Aluminum Tray / un-force-broken)
-    if (isDown && profile.pingGain > 0.03) {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(profile.pingFreq * (0.98 + Math.random() * 0.04), now);
-      g.gain.setValueAtTime(profile.pingGain * 0.18, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
-      osc.connect(g);
-      g.connect(panner);
-      osc.onended = () => {
-        osc.disconnect();
-        g.disconnect();
-      };
-      osc.start(now);
-      osc.stop(now + 0.1);
-    }
-
-    // 6. Stabilizer wire rattle on large stabilized keys
+    // 5. Stabilizer wire rattle on large stabilized keys
     if (isLargeKey && profile.stabRattleGain > 0.04 && this.noiseBuffer) {
       const hits = isSpace ? [0.008, 0.022, 0.038] : [0.01, 0.024];
       for (let i = 0; i < hits.length; i++) {
-        const dt = hits[i] + Math.random() * 0.005;
+        const dt = impact + hits[i] + Math.random() * 0.005;
         const ns = ctx.createBufferSource();
         ns.buffer = this.noiseBuffer;
         const bp = ctx.createBiquadFilter();
@@ -488,7 +542,7 @@ class SoundEngine {
         bp.frequency.value = (2900 + i * 750) * (0.9 + Math.random() * 0.2);
         bp.Q.value = 5.5;
         const g = ctx.createGain();
-        const amp = profile.stabRattleGain * (isSpace ? 0.42 : 0.26) * (1 - i * 0.22);
+        const amp = profile.stabRattleGain * (isDown ? 1 : 0.5) * (isSpace ? 0.5 : 0.32) * (1 - i * 0.22);
         g.gain.setValueAtTime(amp, now + dt);
         g.gain.exponentialRampToValueAtTime(0.0001, now + dt + 0.018);
         ns.connect(bp);
@@ -502,56 +556,6 @@ class SoundEngine {
         ns.start(now + dt);
         ns.stop(now + dt + 0.022);
       }
-    }
-
-    void cleanupTimer;
-  }
-
-  private synthFallbackBody(
-    ctx: AudioContext,
-    dest: AudioNode,
-    now: number,
-    rate: number,
-    isDown: boolean,
-    isSpace: boolean
-  ) {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'triangle';
-    const f = (isSpace ? 175 : 260) * rate;
-    osc.frequency.setValueAtTime(f * 1.5, now);
-    osc.frequency.exponentialRampToValueAtTime(f * 0.45, now + 0.04);
-    g.gain.setValueAtTime(isDown ? 0.55 : 0.28, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
-    osc.connect(g);
-    g.connect(dest);
-    osc.onended = () => {
-      osc.disconnect();
-      g.disconnect();
-    };
-    osc.start(now);
-    osc.stop(now + 0.055);
-
-    if (this.noiseBuffer) {
-      const ns = ctx.createBufferSource();
-      ns.buffer = this.noiseBuffer;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = (isSpace ? 1100 : 1900) * rate;
-      bp.Q.value = 1.6;
-      const ng = ctx.createGain();
-      ng.gain.setValueAtTime(isDown ? 0.48 : 0.22, now);
-      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
-      ns.connect(bp);
-      bp.connect(ng);
-      ng.connect(dest);
-      ns.onended = () => {
-        ns.disconnect();
-        bp.disconnect();
-        ng.disconnect();
-      };
-      ns.start(now);
-      ns.stop(now + 0.032);
     }
   }
 

@@ -1,0 +1,121 @@
+import { ARTISANS, KEYCAP_COLORWAYS, KEYCAP_MATERIALS, KEYCAP_PROFILES, LEGEND_STYLES } from '../../data/catalog';
+import { useKeyboardStore } from '../../store/useKeyboardStore';
+import { ArtisanArt, CapTrioArt, KeycapProfileArt } from '../art/PartArt';
+import { Section, Segmented, Swatches, Tile, TileGrid, Toggle } from '../ui';
+
+const ZONES = [
+  { id: 'alpha', label: 'Letters' },
+  { id: 'modifier', label: 'Modifiers' },
+  { id: 'accent', label: 'Accents' },
+  { id: 'space', label: 'Spacebar' },
+  { id: 'legend', label: 'Legends' },
+] as const;
+
+const PAINT = ['#DF6D5B', '#D89A94', '#FBBF24', '#5C705C', '#8CC0DE', '#3E5C8A', '#1D1D1F', '#F5F5F2'];
+
+export function KeycapsPanel() {
+  const keycaps = useKeyboardStore((s) => s.config.keycaps);
+  const formFactor = useKeyboardStore((s) => s.config.formFactor);
+  const paintMode = useKeyboardStore((s) => s.paintMode);
+  const paintTool = useKeyboardStore((s) => s.paintTool);
+  const paintColor = useKeyboardStore((s) => s.paintColor);
+  const store = useKeyboardStore.getState();
+  const profiles = KEYCAP_PROFILES.filter((p) => (p.id === 'low-profile') === (formFactor === 'low-profile'));
+  const profile = KEYCAP_PROFILES.find((p) => p.id === keycaps.profile) ?? KEYCAP_PROFILES[0];
+  const painted = Object.keys(keycaps.perKeyColors).length;
+
+  return (
+    <>
+      <Section title="Colors">
+        <TileGrid>
+          {KEYCAP_COLORWAYS.map((c) => (
+            <Tile key={c.id} label={c.name} selected={c.id === keycaps.colorwayId} onClick={() => store.setColorway(c.id)}>
+              <CapTrioArt colors={c.colors} size={74} />
+            </Tile>
+          ))}
+        </TileGrid>
+        <div className="flex justify-between pt-1">
+          {ZONES.map((z) => (
+            <label key={z.id} className="relative flex flex-col items-center gap-1.5 text-[11px] text-muted hover:text-ink">
+              <span className="h-[22px] w-[22px] rounded-full shadow-[inset_0_0_0_1px_rgb(128_128_128/0.35)]" style={{ backgroundColor: keycaps.colors[z.id] }} />
+              {z.label}
+              <input
+                type="color"
+                aria-label={`${z.label} color`}
+                value={keycaps.colors[z.id]}
+                onChange={(e) => store.setKeycapColor(z.id, e.target.value)}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              />
+            </label>
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        title="Paint single keys"
+        action={
+          painted > 0 && (
+            <button type="button" onClick={store.clearPaintedKeys} className="text-[12px] text-muted underline decoration-line underline-offset-4 hover:text-ink">
+              Clear {painted} {painted === 1 ? 'key' : 'keys'}
+            </button>
+          )
+        }
+      >
+        <Toggle label="Paint mode" detail="Click or drag across the keyboard" checked={paintMode} onChange={store.setPaintMode} />
+        {paintMode && (
+          <div className="space-y-3">
+            <Segmented
+              label="Paint tool"
+              options={[
+                { id: 'brush', label: 'Paint' },
+                { id: 'eraser', label: 'Erase' },
+              ]}
+              value={paintTool}
+              onChange={store.setPaintTool}
+            />
+            {paintTool === 'brush' && <Swatches label="Paint color" colors={PAINT} value={paintColor} onChange={store.setPaintColor} />}
+          </div>
+        )}
+      </Section>
+
+      <Section title="Shape" note={`${profile.heightNote}. ${profile.soundNote}`}>
+        {profiles.length > 1 && (
+          <TileGrid cols={2}>
+            {profiles.map((p) => (
+              <Tile key={p.id} label={p.name} selected={p.id === keycaps.profile} onClick={() => store.setKeycapProfile(p.id)}>
+                <KeycapProfileArt profile={p.id} size={104} />
+              </Tile>
+            ))}
+          </TileGrid>
+        )}
+      </Section>
+
+      <Section title="Plastic" note={KEYCAP_MATERIALS.find((m) => m.id === keycaps.material)?.soundNote}>
+        <Segmented label="Keycap plastic" options={KEYCAP_MATERIALS.map((m) => ({ id: m.id, label: m.id.toUpperCase() }))} value={keycaps.material} onChange={store.setKeycapMaterial} />
+      </Section>
+
+      <Section title="Legends">
+        <Segmented label="Legend style" options={LEGEND_STYLES.map((l) => ({ id: l.id, label: l.name }))} value={keycaps.legendStyle} onChange={store.setLegendStyle} />
+        <Segmented
+          label="Legend system"
+          options={[
+            { id: 'mac', label: 'Mac' },
+            { id: 'win', label: 'Windows' },
+          ]}
+          value={keycaps.osLegends}
+          onChange={store.setOsLegends}
+        />
+      </Section>
+
+      <Section title="Escape key" note={ARTISANS.find((a) => a.id === keycaps.artisan)?.materialNote}>
+        <TileGrid>
+          {ARTISANS.map((a) => (
+            <Tile key={a.id} label={a.name} selected={a.id === keycaps.artisan} onClick={() => store.setArtisan(a.id)}>
+              <ArtisanArt id={a.id} color={keycaps.colors.accent} legend={keycaps.colors.legend} size={66} />
+            </Tile>
+          ))}
+        </TileGrid>
+      </Section>
+    </>
+  );
+}

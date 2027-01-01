@@ -44,7 +44,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
   let lowDb = sw.dsp.lowDb;
   let midDb = sw.dsp.midDb;
   let highDb = sw.dsp.highDb;
-  let lowpassHz = 9500;
+  let lowpassHz = 14500;
   let pingGain = 0.04;
   let pingFreq = 680;
   let pePopGain = 0;
@@ -331,7 +331,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
 
   // Silent switches override harsh treble
   if (sw.dsp.dampening > 0.4) {
-    lowpassHz = Math.min(lowpassHz, 2800);
+    lowpassHz = Math.min(lowpassHz, 4200);
     cavityWet *= 0.45;
     pingGain *= 0.25;
     insights.unshift('Silicone stem dampeners hush bottom-out for office-quiet typing');
@@ -339,7 +339,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
     insights.unshift(`${sw.shortName} click mechanism produces crisp high-frequency snap`);
   }
 
-  lowpassHz = clamp(lowpassHz, 1900, 12000);
+  lowpassHz = clamp(lowpassHz, 2400, 15000);
   cavityWet = clamp(cavityWet, 0.02, 0.48);
   cavityDecayMs = clamp(cavityDecayMs, 32, 180);
   pitchMult = clamp(pitchMult, 0.72, 1.32);

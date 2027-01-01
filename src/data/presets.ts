@@ -11,7 +11,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
   {
     id: 'creamy-75',
     label: 'Creamy Marble 75%',
-    tagline: 'Gasket · PC Plate · PE Pad · Alpaca',
+    tagline: 'Gasket, PC plate, PE pad, Alpaca',
     config: {
       name: 'Creamy Marble 75%',
       formFactor: 'standard',
@@ -70,7 +70,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
   {
     id: 'clacky-65',
     label: 'Clacky Alu 65%',
-    tagline: 'Top Mount · Alu Plate · No Foam · NK Cream',
+    tagline: 'Top mount, aluminum plate, no foam, NK Cream',
     config: {
       name: 'Clacky Alu 65%',
       formFactor: 'standard',
@@ -129,7 +129,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
   {
     id: 'deep-wood-60',
     label: 'Deep Thock Wood 60%',
-    tagline: 'Walnut · POM · SA PBT · Boba U4T',
+    tagline: 'Walnut, POM, SA PBT, Boba U4T',
     config: {
       name: 'Deep Thock Wood 60%',
       formFactor: 'standard',
@@ -188,7 +188,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
   {
     id: 'silent-tkl',
     label: 'Silent Office TKL',
-    tagline: 'Poron · PC Plate · Silent Red',
+    tagline: 'Poron, PC plate, Silent Red',
     config: {
       name: 'Silent Office TKL',
       formFactor: 'standard',
@@ -247,7 +247,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
   {
     id: 'vintage-clicky-100',
     label: 'Vintage Clicky 100%',
-    tagline: 'Tray Mount · Brass · Box Navy',
+    tagline: 'Tray mount, Brass, Box Navy',
     config: {
       name: 'Vintage Clicky 100%',
       formFactor: 'standard',
@@ -306,7 +306,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
   {
     id: 'frosted-rgb-96',
     label: 'Frosted RGB 96%',
-    tagline: 'Acrylic · FR4 · Oil King · Underglow',
+    tagline: 'Acrylic, FR4, Oil King, underglow',
     config: {
       name: 'Frosted RGB 96%',
       formFactor: 'standard',
@@ -365,7 +365,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
   {
     id: 'low-profile-75',
     label: 'Lofree Slim 75%',
-    tagline: 'Low-Profile · Gasket · POM · Lofree Ghost',
+    tagline: 'Low profile, Gasket, POM, Lofree Ghost',
     config: {
       name: 'Lofree Slim 75%',
       formFactor: 'low-profile',
@@ -424,7 +424,7 @@ export const BUILD_PRESETS: BuildPreset[] = [
   {
     id: 'split-ergo-sofle',
     label: 'Split Ergo Sofle',
-    tagline: 'Columnar Split · PC · FR4 · HMX Cloud',
+    tagline: 'Columnar split, PC, FR4, HMX Cloud',
     config: {
       name: 'Split Ergo Sofle',
       formFactor: 'standard',

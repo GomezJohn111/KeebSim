@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { CASE_MATERIALS } from '../../data/catalog';
+import { CASE_MATERIALS, WALNUT } from '../../data/catalog';
 import { KeyboardConfig, LayoutGeometry, LayoutSection } from '../../types/keyboard';
 import {
   getAliceCaseFrameGeometry,
@@ -82,8 +82,6 @@ export function CaseLayer({
     ? {
         baseH: 0.24,
         baseY: -0.08,
-        wallH: 0.26,
-        wallY: 0.18,
         acrylicH: 0.09,
         acrylicYs: [0.01, 0.1, 0.19],
         topH: 0.22,
@@ -100,8 +98,6 @@ export function CaseLayer({
     : {
         baseH: 0.45,
         baseY: -0.08,
-        wallH: 0.38,
-        wallY: 0.3,
         acrylicH: 0.16,
         acrylicYs: [0.08, 0.24, 0.4],
         topH: 0.44,
@@ -116,10 +112,15 @@ export function CaseLayer({
         breakY: -0.45,
       };
 
+  // The lower case is one machined piece that meets the top frame at a single parting line.
+  const BEVEL = 0.048;
+  const lowerY = dims.topY - dims.topH - BEVEL * 2 + 0.008;
+  const lowerH = lowerY - (dims.baseY - dims.baseH);
+
   const matSpec = CASE_MATERIALS.find((m) => m.id === config.case.material) ?? CASE_MATERIALS[0];
   const woodTex = useMemo(
-    () => (config.case.material === 'wood' ? getWoodTexture(config.case.color) : null),
-    [config.case.material, config.case.color]
+    () => (config.case.material === 'wood' ? getWoodTexture(WALNUT) : null),
+    [config.case.material]
   );
   const brushedMap = useMemo(
     () => (config.case.finish === 'brushed' ? getBrushedMetalRoughnessMap() : null),
@@ -149,14 +150,14 @@ export function CaseLayer({
     if (!layout.isAlice) return null;
     const outerPad = bezelPad;
     return {
-      base: getAliceSlabGeometry(outerPad, dims.baseH),
-      wall: getAliceCaseFrameGeometry(outerPad, innerPad, dims.wallH),
+      base: getAliceSlabGeometry(config.case.material === 'acrylic' ? outerPad : innerPad + 0.06, dims.baseH),
+      wall: getAliceCaseFrameGeometry(outerPad, innerPad, lowerH),
       acrylic: getAliceCaseFrameGeometry(outerPad, innerPad, dims.acrylicH),
-      top: getAliceCaseFrameGeometry(outerPad + 0.01, innerPad - 0.01, dims.topH),
+      top: getAliceCaseFrameGeometry(outerPad, innerPad - 0.01, dims.topH),
       cavity: getAliceSlabGeometry(innerPad - 0.04, 0.015),
       underglow: getAliceSlabGeometry(outerPad + 0.04, dims.underglowH),
     };
-  }, [layout.isAlice, bezelPad, innerPad, dims.baseH, dims.wallH, dims.acrylicH, dims.topH, dims.underglowH]);
+  }, [layout.isAlice, config.case.material, bezelPad, innerPad, lowerH, dims.baseH, dims.acrylicH, dims.topH, dims.underglowH]);
 
   // Standard / Compact / Split per-section geometries
   const sectionGeoms = useMemo(() => {
@@ -172,14 +173,17 @@ export function CaseLayer({
         outerD,
         innerW,
         innerD,
-        base: getRoundedSlabGeometry(outerW, outerD, dims.baseH, 0.34),
-        wall: getCaseFrameGeometry(outerW, outerD, innerW, innerD, dims.wallH, 0.34),
+        base:
+          config.case.material === 'acrylic'
+            ? getRoundedSlabGeometry(outerW, outerD, dims.baseH, 0.34)
+            : getRoundedSlabGeometry(innerW + 0.12, innerD + 0.12, dims.baseH, 0.2),
+        wall: getCaseFrameGeometry(outerW, outerD, innerW, innerD, lowerH, 0.34),
         acrylic: getCaseFrameGeometry(outerW, outerD, innerW, innerD, dims.acrylicH, 0.34),
-        top: getCaseFrameGeometry(outerW + 0.02, outerD + 0.02, innerW - 0.02, innerD - 0.02, dims.topH, 0.34),
+        top: getCaseFrameGeometry(outerW, outerD, innerW - 0.02, innerD - 0.02, dims.topH, 0.34),
         underglow: getRoundedSlabGeometry(outerW + 0.08, outerD + 0.08, dims.underglowH, 0.36),
       };
     });
-  }, [layout.isAlice, layout.sections, bezelPad, innerPad, dims.baseH, dims.wallH, dims.acrylicH, dims.topH, dims.underglowH]);
+  }, [layout.isAlice, layout.sections, config.case.material, bezelPad, innerPad, lowerH, dims.baseH, dims.acrylicH, dims.topH, dims.underglowH]);
 
   const tmpColor = useMemo(() => new THREE.Color(), []);
   const underglowMatsRef = useRef<Array<THREE.MeshStandardMaterial | null>>([]);
@@ -245,6 +249,8 @@ export function CaseLayer({
       />
     ) : (
       <meshStandardMaterial
+        // A texture only takes effect on a fresh material, so make one when it comes or goes
+        key={`${Boolean(woodTex)}_${Boolean(brushedMap)}`}
         map={woodTex ?? undefined}
         roughnessMap={brushedMap ?? undefined}
         color={woodTex ? '#FFFFFF' : config.case.color}
@@ -278,7 +284,7 @@ export function CaseLayer({
               </mesh>
             ))
           ) : (
-            <mesh geometry={aliceGeoms.wall} castShadow receiveShadow position={[0, dims.wallY, 0]}>
+            <mesh geometry={aliceGeoms.wall} castShadow receiveShadow position={[0, lowerY, 0]}>
               {renderCaseMaterial(bottomOpacity)}
             </mesh>
           )}
@@ -396,7 +402,7 @@ export function CaseLayer({
                   </mesh>
                 ))
               ) : (
-                <mesh geometry={wall} castShadow receiveShadow position={[0, dims.wallY, 0]}>
+                <mesh geometry={wall} castShadow receiveShadow position={[0, lowerY, 0]}>
                   {renderCaseMaterial(bottomOpacity)}
                 </mesh>
               )}

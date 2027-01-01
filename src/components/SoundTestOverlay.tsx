@@ -1,343 +1,190 @@
 import { useEffect, useMemo, useState } from 'react';
-import { GitCompare, Play, RotateCcw, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
+import { Play, RotateCcw, Square, X } from 'lucide-react';
 import { computeAcousticProfile } from '../audio/acousticProfile';
-import { soundEngine } from '../audio/soundEngine';
-import { getSwitchById, PLATES } from '../data/catalog';
+import { CASE_MATERIALS, getSwitchById, PLATES } from '../data/catalog';
 import { TYPING_PASSAGES } from '../data/passages';
 import { useKeyboardStore } from '../store/useKeyboardStore';
 import { AutoPlayPattern } from '../types/keyboard';
-import { keyStateBus } from '../utils/keyStateBus';
 import { getConfigDiffSummary } from '../utils/share';
+import { startPlaying, stopPlaying, VolumeControl } from './soundControls';
 import { SpectrumBars } from './SpectrumBars';
+import { Button, IconButton, Segmented } from './ui';
 
-const DEMO_PATTERNS: Array<{ id: AutoPlayPattern; label: string }> = [
-  { id: 'cadence', label: 'Cadence' },
+const PATTERNS: Array<{ id: AutoPlayPattern; label: string }> = [
+  { id: 'cadence', label: 'Typing' },
   { id: 'fast', label: 'Fast' },
-  { id: 'stabs', label: 'Stabs' },
   { id: 'slow', label: 'Slow' },
+  { id: 'stabs', label: 'Big keys' },
 ];
 
-export function SoundTestOverlay() {
-  const uiMode = useKeyboardStore((s) => s.uiMode);
-  const currentConfig = useKeyboardStore((s) => s.config);
-  const abSnapshot = useKeyboardStore((s) => s.abSnapshot);
-  const abActiveSlot = useKeyboardStore((s) => s.abActiveSlot);
-  const volume = useKeyboardStore((s) => s.volume);
-  const muted = useKeyboardStore((s) => s.muted);
-  const isAutoPlaying = useKeyboardStore((s) => s.isAutoPlaying);
-  const autoPlayPattern = useKeyboardStore((s) => s.autoPlayPattern);
+const TRAITS = ['thock', 'clack', 'creamy', 'poppy', 'quiet'] as const;
 
-  const captureAbSnapshot = useKeyboardStore((s) => s.captureAbSnapshot);
-  const setAbActiveSlot = useKeyboardStore((s) => s.setAbActiveSlot);
-  const clearAbSnapshot = useKeyboardStore((s) => s.clearAbSnapshot);
-  const setVolume = useKeyboardStore((s) => s.setVolume);
-  const toggleMuted = useKeyboardStore((s) => s.toggleMuted);
-  const setIsAutoPlaying = useKeyboardStore((s) => s.setIsAutoPlaying);
-  const setAutoPlayPattern = useKeyboardStore((s) => s.setAutoPlayPattern);
+function SoundTest() {
+  const current = useKeyboardStore((s) => s.config);
+  const snapshot = useKeyboardStore((s) => s.abSnapshot);
+  const slot = useKeyboardStore((s) => s.abActiveSlot);
+  const isAutoPlaying = useKeyboardStore((s) => s.isAutoPlaying);
+  const pattern = useKeyboardStore((s) => s.autoPlayPattern);
+  const { captureAbSnapshot, setAbActiveSlot, clearAbSnapshot } = useKeyboardStore.getState();
 
   const [passageIdx, setPassageIdx] = useState(0);
   const [typed, setTyped] = useState('');
   const [startTime, setStartTime] = useState<number | null>(null);
 
-  const activeConfig = abActiveSlot === 'snapshot' && abSnapshot ? abSnapshot.config : currentConfig;
-  const sw = getSwitchById(activeConfig.switch.id);
-  const plateSpec = PLATES.find((p) => p.id === activeConfig.plate);
-  const profile = useMemo(() => computeAcousticProfile(activeConfig), [activeConfig]);
+  const config = slot === 'snapshot' && snapshot ? snapshot.config : current;
+  const profile = useMemo(() => computeAcousticProfile(config), [config]);
   const passage = TYPING_PASSAGES[passageIdx];
+  const diffs = useMemo(() => (snapshot ? getConfigDiffSummary(snapshot.config, current) : []), [snapshot, current]);
+  const plate = PLATES.find((p) => p.id === config.plate)?.name ?? config.plate;
+  const material = CASE_MATERIALS.find((m) => m.id === config.case.material)?.name ?? config.case.material;
 
-  const diffs = useMemo(() => {
-    if (!abSnapshot) return [];
-    return getConfigDiffSummary(abSnapshot.config, currentConfig);
-  }, [abSnapshot, currentConfig]);
-
-  useEffect(() => {
+  const restart = () => {
     setTyped('');
     setStartTime(null);
-  }, [passageIdx, uiMode]);
+  };
+  useEffect(restart, [passageIdx]);
 
   useEffect(() => {
-    if (uiMode !== 'soundtest') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const tag = (document.activeElement as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-
+      const s = useKeyboardStore.getState();
+      if (s.saveModalOpen || s.creditsModalOpen || s.shortcutsModalOpen) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
       if (e.key === 'Backspace') {
         e.preventDefault();
         setTyped((prev) => prev.slice(0, -1));
-        return;
-      }
-      if (e.key.length === 1) {
-        if (e.key === ' ') e.preventDefault();
-        if (!startTime) setStartTime(performance.now());
+      } else if (e.key.length === 1) {
+        if (e.key === ' ' || e.key === "'" || e.key === '/') e.preventDefault();
+        setStartTime((t) => t ?? performance.now());
         setTyped((prev) => (prev.length < passage.text.length ? prev + e.key : prev));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [uiMode, passage.text.length, startTime]);
+  }, [passage.text.length]);
 
-  if (uiMode !== 'soundtest') return null;
-
-  const correctChars = typed.split('').filter((ch, i) => ch === passage.text[i]).length;
-  const accuracy = typed.length > 0 ? Math.round((correctChars / typed.length) * 100) : 100;
-  const elapsedMin = startTime ? Math.max(0.02, (performance.now() - startTime) / 60000) : 0;
-  const wpm = elapsedMin > 0 ? Math.round(correctChars / 5 / elapsedMin) : 0;
-
-  const windowStart = Math.max(0, typed.length - 18);
-  const windowEnd = Math.min(passage.text.length, windowStart + 58);
-  const visibleSlice = passage.text.slice(windowStart, windowEnd);
-
-  const handleAutoPlay = (pattern = autoPlayPattern) => {
-    if (isAutoPlaying && pattern === autoPlayPattern) {
-      soundEngine.stopAutoPlay();
-      keyStateBus.clearAll();
-      setIsAutoPlaying(false);
-      return;
-    }
-    setAutoPlayPattern(pattern);
-    setIsAutoPlaying(true);
-    soundEngine.startAutoPlay(
-      () => useKeyboardStore.getState().getEffectiveConfig(),
-      (code) => keyStateBus.press(code),
-      (code) => keyStateBus.release(code),
-      () => {
-        keyStateBus.clearAll();
-        setIsAutoPlaying(false);
-      },
-      pattern
-    );
-  };
+  const correct = typed.split('').filter((ch, i) => ch === passage.text[i]).length;
+  const accuracy = typed.length > 0 ? Math.round((correct / typed.length) * 100) : 100;
+  const minutes = startTime ? Math.max(0.02, (performance.now() - startTime) / 60000) : 0;
+  const wpm = minutes > 0 ? Math.round(correct / 5 / minutes) : 0;
+  const from = Math.max(0, typed.length - 16);
 
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between pt-[72px] pb-5 px-4 sm:px-8">
-      {/* Apple-Editorial Header */}
-      <div className="flex flex-col items-center text-center">
-        <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--text-subtle)]">
-          Sound Test
-        </div>
-        <h1 className="font-display font-bold text-3xl sm:text-[44px] tracking-[-0.03em] text-[var(--text)] mt-0.5 leading-tight">
-          {sw.name}
-        </h1>
-        <p className="text-[12.5px] sm:text-[13.5px] text-[var(--text-muted)] mt-1">
-          {profile.descriptor} · {activeConfig.layout.toUpperCase()} {activeConfig.case.material} · {plateSpec?.name ?? activeConfig.plate} · ~{(profile.estimatedWeightG / 1000).toFixed(2)} kg
+    <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between px-2 pb-2 pt-16 md:px-6 md:pb-6 md:pt-20">
+      <div className="text-center">
+        <h1 className="text-[28px] font-semibold leading-none tracking-[-0.025em] md:text-[44px]">{profile.descriptor}</h1>
+        <p className="mx-auto mt-3 max-w-md text-[14px] text-muted">
+          {getSwitchById(config.switch.id).name} on a {plate.replace(/ \(.*\)/, '').replace('Sandblasted ', '').toLowerCase().replace(/^(pom|fr4)/, (m) => m.toUpperCase())} plate, in{' '}
+          {material === 'ABS' ? 'an ABS' : /^[aeiou]/i.test(material) ? `an ${material.toLowerCase()}` : `a ${material.toLowerCase()}`} case
         </p>
-
-        {/* Controls row */}
-        <div className="pointer-events-auto mt-3 flex flex-wrap items-center justify-center gap-2">
-          <div className="inline-flex items-center p-0.5 rounded-full hig-material">
-            <button
-              id="st-autoplay-btn"
-              type="button"
-              onClick={() => handleAutoPlay(autoPlayPattern)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-[12px] font-semibold transition cursor-pointer"
-            >
-              {isAutoPlaying ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
-              {isAutoPlaying ? 'Stop' : 'Auto-Play'}
-            </button>
-            <div className="hidden sm:flex items-center gap-0.5 px-1">
-              {DEMO_PATTERNS.map((pat) => (
-                <button
-                  key={pat.id}
-                  type="button"
-                  onClick={() => handleAutoPlay(pat.id)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer ${
-                    autoPlayPattern === pat.id
-                      ? 'bg-[var(--surface-muted)] text-[var(--text)]'
-                      : 'text-[var(--text-subtle)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  {pat.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {!abSnapshot ? (
-            <button
-              id="st-ab-save-btn"
-              type="button"
-              onClick={() => captureAbSnapshot()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full hig-material text-[12px] font-medium text-[var(--text)] hover:scale-[1.01] transition cursor-pointer"
-            >
-              <GitCompare className="w-3.5 h-3.5 text-[var(--accent)]" />
-              Save Snapshot A
-            </button>
-          ) : (
-            <div className="inline-flex items-center p-0.5 rounded-full hig-material">
-              <button
-                type="button"
-                onClick={() => setAbActiveSlot('snapshot')}
-                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition cursor-pointer max-w-[160px] truncate ${
-                  abActiveSlot === 'snapshot'
-                    ? 'bg-amber-500 text-white'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                }`}
-              >
-                A: {abSnapshot.label}
-              </button>
-              <button
-                type="button"
-                onClick={() => setAbActiveSlot('current')}
-                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition cursor-pointer ${
-                  abActiveSlot === 'current'
-                    ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                }`}
-              >
-                B: Current
-              </button>
-              <button
-                type="button"
-                onClick={clearAbSnapshot}
-                title="Clear A/B snapshot"
-                className="px-2 text-[var(--text-subtle)] hover:text-[var(--text)] text-[12px] cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-          )}
-
-          <div className="hig-material rounded-full px-3 py-1.5 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                toggleMuted();
-                soundEngine.setMuted(!muted);
-              }}
-              className="text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
-            >
-              {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.02}
-              value={muted ? 0 : volume}
-              onChange={(e) => {
-                const v = parseFloat(e.target.value);
-                setVolume(v);
-                soundEngine.setVolume(v);
-                if (muted && v > 0) {
-                  toggleMuted();
-                  soundEngine.setMuted(false);
-                }
-              }}
-              className="hig-slider w-16"
-            />
-          </div>
-        </div>
-
-        {abSnapshot && diffs.length > 0 && (
-          <div className="mt-2 text-[11px] text-[var(--text-muted)] max-w-xl truncate">
-            Diff: {diffs.slice(0, 3).join(' · ')}
-            {diffs.length > 3 ? ` +${diffs.length - 3} more` : ''}
-          </div>
-        )}
       </div>
 
-      {/* Bottom Floating Glass Typing & Acoustics Card */}
-      <div className="pointer-events-auto mx-auto w-full max-w-[780px] hig-material rounded-[26px] px-5 py-4 space-y-3">
-        <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--text-muted)]">
-          <div className="flex items-center gap-2">
-            <select
-              value={passageIdx}
-              onChange={(e) => setPassageIdx(Number(e.target.value))}
-              className="bg-transparent font-semibold text-[var(--text)] outline-none cursor-pointer"
-              aria-label="Select typing passage"
-            >
-              {TYPING_PASSAGES.map((p, i) => (
-                <option key={p.id} value={i} className="bg-[var(--surface-solid)] text-[var(--text)]">
-                  {p.title}
-                </option>
-              ))}
-            </select>
-            <span className="hidden sm:inline text-[var(--text-subtle)]">· {passage.source}</span>
-          </div>
-
-          <div className="flex items-center gap-3 font-mono-keeb text-[11.5px]">
-            <span><strong className="text-[var(--text)]">{wpm}</strong> WPM</span>
-            <span><strong className="text-[var(--text)]">{accuracy}%</strong> ACC</span>
-            <button
-              type="button"
-              onClick={() => {
-                setTyped('');
-                setStartTime(null);
-              }}
-              title="Reset typing passage"
-              className="text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
+      <div className="panel pointer-events-auto mx-auto w-full max-w-[820px] p-4 md:p-5">
+        <div className="flex items-baseline justify-between gap-3 text-[13px] text-muted">
+          <select
+            value={passageIdx}
+            onChange={(e) => {
+              setPassageIdx(Number(e.target.value));
+              e.target.blur();
+            }}
+            className="-ml-1 min-w-0 rounded bg-transparent text-[13px] hover:text-ink"
+            aria-label="Passage to type"
+          >
+            {TYPING_PASSAGES.map((p, i) => (
+              <option key={p.id} value={i} className="bg-solid text-ink">
+                {p.title}
+              </option>
+            ))}
+          </select>
+          <div className="flex items-center gap-4 tabular-nums">
+            <span>{wpm} wpm</span>
+            <span>{accuracy}% accurate</span>
+            <IconButton label="Start the passage again" onClick={restart} className="-my-2 -mr-2">
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
           </div>
         </div>
 
-        <div className="font-mono-keeb text-[16px] sm:text-[18px] tracking-tight overflow-hidden whitespace-pre py-1">
-          {visibleSlice.split('').map((ch, idx) => {
-            const absIdx = windowStart + idx;
-            const isTyped = absIdx < typed.length;
-            const isCurrent = absIdx === typed.length;
-            const isCorrect = isTyped && typed[absIdx] === ch;
-            return (
-              <span
-                key={absIdx}
-                className={
-                  isCurrent
-                    ? 'border-l-2 border-[var(--accent)] text-[var(--text)] pl-[1px]'
-                    : isTyped
-                      ? isCorrect
-                        ? 'text-[var(--text)]'
-                        : 'text-rose-500 underline'
-                      : 'text-[var(--text-subtle)]'
-                }
-              >
-                {ch}
-              </span>
-            );
-          })}
-        </div>
+        <p className="mt-2 overflow-hidden whitespace-pre text-[20px] leading-snug tracking-[-0.005em] [mask-image:linear-gradient(90deg,#000_82%,transparent)] md:text-[24px]" aria-label={passage.text}>
+          {passage.text
+            .slice(from, from + 90)
+            .split('')
+            .map((ch, i) => {
+              const at = from + i;
+              const done = at < typed.length;
+              const wrong = done && typed[at] !== ch;
+              return (
+                <span
+                  key={at}
+                  className={at === typed.length ? 'shadow-[-2px_0_0_var(--text)]' : wrong ? 'text-[#c23b2e] underline decoration-2 underline-offset-4' : done ? 'text-ink' : 'text-subtle'}
+                >
+                  {ch}
+                </span>
+              );
+            })}
+        </p>
 
-        {/* Signature Bars + Waveform */}
-        <div className="pt-2.5 border-t hig-divider flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="grid grid-cols-5 gap-3 flex-1">
-            {(
-              [
-                ['Thock', profile.scores.thock],
-                ['Clack', profile.scores.clack],
-                ['Creamy', profile.scores.creamy],
-                ['Poppy', profile.scores.poppy],
-                ['Quiet', profile.scores.quiet],
-              ] as const
-            ).map(([label, val]) => (
-              <div key={label} className="space-y-1">
-                <div className="flex items-center justify-between text-[10px] font-medium">
-                  <span className="text-[var(--text-subtle)]">{label}</span>
-                  <span className="font-mono-keeb text-[var(--text)]">{val}</span>
-                </div>
-                <div className="h-[5px] rounded-full bg-[var(--surface-muted)] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[var(--text)] transition-all duration-300"
-                    style={{ width: `${val}%` }}
+        <dl className="mt-5 hidden grid-cols-5 gap-5 sm:grid">
+          {TRAITS.map((t) => (
+            <div key={t}>
+              <div className="flex justify-between text-[12px]">
+                <dt className="capitalize text-muted">{t}</dt>
+                <dd className="tabular-nums">{profile.scores[t]}</dd>
+              </div>
+              <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-fill-strong">
+                <div className="h-full rounded-full bg-ink transition-[width] duration-300" style={{ width: `${profile.scores[t]}%` }} />
+              </div>
+            </div>
+          ))}
+        </dl>
+
+        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button id="st-autoplay-btn" primary className="w-[84px]" onClick={() => (isAutoPlaying ? stopPlaying() : startPlaying(pattern))}>
+            {isAutoPlaying ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
+            {isAutoPlaying ? 'Stop' : 'Play'}
+          </Button>
+          <div className="w-[260px]">
+            <Segmented label="What to play" options={PATTERNS} value={pattern} onChange={startPlaying} />
+          </div>
+          <SpectrumBars bars={14} height={20} className="hidden lg:block" />
+          <div className="flex items-center gap-1 sm:ml-auto">
+            {snapshot ? (
+              <>
+                <div className="w-[170px]" title={diffs.join(', ') || 'The two builds are the same'}>
+                  <Segmented
+                    label="Compare"
+                    options={[
+                      { id: 'snapshot', label: 'Kept' },
+                      { id: 'current', label: 'Current' },
+                    ]}
+                    value={slot}
+                    onChange={setAbActiveSlot}
                   />
                 </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="hidden sm:flex items-center border-l hig-divider pl-3.5">
-            <SpectrumBars bars={16} height={26} mode="wave" className="text-[var(--accent)]" />
+                <IconButton label="Stop comparing" onClick={clearAbSnapshot}>
+                  <X className="h-3.5 w-3.5" />
+                </IconButton>
+              </>
+            ) : (
+              <Button id="st-ab-save-btn" onClick={() => captureAbSnapshot()}>
+                Keep to compare
+              </Button>
+            )}
+            <VolumeControl />
           </div>
         </div>
-
-        {/* Acoustic Insight line */}
-        {profile.insights.length > 0 && (
-          <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] pt-0.5 truncate">
-            <Sparkles className="w-3 h-3 text-[var(--accent)] shrink-0" />
-            <span className="truncate">{profile.insights[0]}</span>
-          </div>
+        {snapshot && (
+          <p className="mt-3 truncate text-[12px] text-muted">
+            {diffs.length ? `Changed since: ${diffs.join(', ')}` : 'Sound kept. Change a part, then come back here to hear the two side by side.'}
+          </p>
         )}
       </div>
     </div>
   );
+}
+
+export function SoundTestOverlay() {
+  const open = useKeyboardStore((s) => s.uiMode === 'soundtest');
+  return open ? <SoundTest /> : null;
 }
