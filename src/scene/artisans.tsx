@@ -222,8 +222,8 @@ function KoiPond() {
           <meshStandardMaterial color={i ? '#8FD2CF' : '#3E9C9E'} transparent opacity={i ? 0.16 : 0.26} roughness={0.1} depthWrite={false} />
         </mesh>
       ))}
-      <Koi at={[-0.02, 0.43, 0.08]} turn={0.62} scale={1.16} seed={1} />
-      <Koi at={[0.1, 0.34, -0.19]} turn={2.75} scale={0.8} seed={2} />
+      <Koi at={[0.035, 0.42, 0.045]} turn={0.62} scale={0.94} seed={1} />
+      <Koi at={[0.02, 0.33, -0.17]} turn={2.75} scale={0.74} seed={2} />
       {([[-0.2, 0.475, -0.17, 0.2, 1], [-0.1, 0.478, -0.25, 2.4, 0.66], [0.23, 0.465, 0.2, 4, 0.8]] as const).map(([x, y, z, turn, s]) => (
         <group key={x} position={[x, y, z]} rotation={[0, turn, 0]} scale={s}>
           <mesh geometry={lilyPad()}>
