@@ -5,14 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>KeebSim | Mechanical keyboard builder with switch sounds</title>
+    <title>Mechanical Keyboard Builder and Switch Sound Test | KeebSim</title>
     <meta name="description" content="Build a custom mechanical keyboard in 3D and hear it. Try 162 switches, keycaps, cases, plates and foam in your browser. Free, no sign-up." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#E9EAEC" />
     <link rel="canonical" href="%SITE_URL%/" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="KeebSim" />
-    <meta property="og:title" content="KeebSim | Mechanical keyboard builder with switch sounds" />
+    <meta property="og:title" content="Mechanical Keyboard Builder and Switch Sound Test | KeebSim" />
     <meta property="og:description" content="Build a custom mechanical keyboard in 3D and hear it. Try 162 switches, keycaps, cases, plates and foam in your browser. Free, no sign-up." />
     <meta property="og:url" content="%SITE_URL%/" />
     <meta property="og:image" content="%SITE_URL%/og.jpg" />
@@ -31,15 +32,40 @@
         "description": "Build a custom mechanical keyboard in 3D and hear it. Try 162 switches, keycaps, cases, plates and foam in your browser. Free, no sign-up.",
         "applicationCategory": "DesignApplication",
         "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and WebGL",
+        "isAccessibleForFree": true,
+        "featureList": ["3D mechanical keyboard builder", "Switch sound test", "Keycap, case, plate and foam options", "Shareable builds"],
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
       }
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- What search engines, and visitors on a slow connection, read before the app takes over this element.
+         Keep it saying what the introduction says. -->
+    <div id="root">
+      <main class="h-full overflow-y-auto px-5 text-center">
+        <h1 class="pt-[calc(3.5rem+12dvh)] text-[46px] font-medium leading-[0.98] tracking-[-0.05em] md:text-[84px]">Build a keyboard.<br />Then hear it.</h1>
+        <p class="mt-5 text-[16px] text-muted md:text-[19px]">Every part you choose changes the sound.</p>
+        <div class="mx-auto max-w-[44ch] py-24 text-[15px] leading-relaxed text-muted">
+          <p>KeebSim is a free mechanical keyboard builder and switch sound test that runs in your browser. Build in 3D, then type to hear it. No sign-up.</p>
+          <h2 class="mt-12 text-[24px] text-ink">Every layer is yours to change</h2>
+          <h3 class="mt-6 text-ink">Keycaps</h3>
+          <p>16 shapes, 11 materials and 64 colorways.</p>
+          <h3 class="mt-6 text-ink">Switches</h3>
+          <p>162 of them, linear, tactile, clicky and silent.</p>
+          <h3 class="mt-6 text-ink">Plate</h3>
+          <p>Materials from soft polycarbonate to stiff brass.</p>
+          <h3 class="mt-6 text-ink">Foam</h3>
+          <p>Fill the case and hear what each filling does.</p>
+          <h3 class="mt-6 text-ink">Case</h3>
+          <p>12 layouts in 5 materials, walnut among them.</p>
+          <h2 class="mt-12 text-[24px] text-ink">Same keys, very different sound</h2>
+          <p>It starts with recordings of real switches, then every part shapes it.</p>
+        </div>
+      </main>
+    </div>
     <noscript>
-      <h1>KeebSim: build a mechanical keyboard and hear it</h1>
-      <p>Pick a layout, case, switches, keycaps, plate and foam, see the keyboard in 3D and hear how it sounds. KeebSim needs JavaScript to run.</p>
+      <p>KeebSim needs JavaScript to run.</p>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
