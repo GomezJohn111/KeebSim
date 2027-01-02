@@ -132,7 +132,7 @@ export function InsidePanel() {
       </Section>
       <Section
         title="Stabilizers"
-        note={find(STABILIZER_OPTIONS, stabilizers).description}
+        note={`${find(STABILIZER_OPTIONS, stabilizers).description} Only Space, Enter, Shift and Backspace have them, so other keys don't change.`}
         action={
           <button type="button" onClick={() => playTap('space')} className="text-[12px] text-muted underline decoration-line underline-offset-4 hover:text-ink">
             Tap the spacebar
@@ -141,7 +141,16 @@ export function InsidePanel() {
       >
         <TileGrid>
           {STABILIZER_OPTIONS.map((o) => (
-            <Tile key={o.id} label={o.name} selected={o.id === stabilizers} onClick={() => setStabilizers(o.id)}>
+            <Tile
+              key={o.id}
+              label={o.name}
+              selected={o.id === stabilizers}
+              onClick={() => {
+                setStabilizers(o.id);
+                // Picking one plays the key it can be heard on
+                playTap('space');
+              }}
+            >
               <StabArt mod={o.id} size={80} />
             </Tile>
           ))}

@@ -568,21 +568,23 @@ class SoundEngine {
       this.playBuffer(ctx, bump, strokeGain, profile.tactileGain * 0.34, now + Math.max(0, impact - voice.bumpLead), 1.1);
     }
 
-    // 5. Stabilizer wire rattle on large stabilized keys
+    // 5. Stabilizer wire rattle on large stabilized keys: the wire ticking in its housings.
+    //    It follows the press by a few milliseconds, so it reads as a second, thinner sound.
     if (isLargeKey && profile.stabRattleGain > 0.04 && this.noiseBuffer) {
-      const hits = isSpace ? [0.008, 0.022, 0.038] : [0.01, 0.024];
+      const hits = isSpace ? [0.01, 0.032, 0.058] : [0.012, 0.036];
       for (let i = 0; i < hits.length; i++) {
         const dt = impact + hits[i] + Math.random() * 0.005;
         const ns = ctx.createBufferSource();
         ns.buffer = this.noiseBuffer;
         const bp = ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.value = (2900 + i * 750) * (0.9 + Math.random() * 0.2);
-        bp.Q.value = 5.5;
+        bp.frequency.value = (2300 + i * 700) * (0.9 + Math.random() * 0.2);
+        bp.Q.value = 2.4;
         const g = ctx.createGain();
-        const amp = profile.stabRattleGain * (isDown ? 1 : 0.5) * (isSpace ? 0.5 : 0.32) * (1 - i * 0.22);
+        const amp = profile.stabRattleGain * (isDown ? 2.1 : 1.25) * (isSpace ? 1 : 0.8) * (1 - i * 0.22);
         g.gain.setValueAtTime(amp, now + dt);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + dt + 0.018);
+        g.gain.exponentialRampToValueAtTime(amp * 0.05, now + dt + 0.022);
+        g.gain.linearRampToValueAtTime(0, now + dt + 0.026);
         ns.connect(bp);
         bp.connect(g);
         g.connect(panner);
@@ -591,8 +593,8 @@ class SoundEngine {
           bp.disconnect();
           g.disconnect();
         };
-        ns.start(now + dt);
-        ns.stop(now + dt + 0.022);
+        ns.start(now + dt, Math.random() * 0.2);
+        ns.stop(now + dt + 0.028);
       }
     }
   }

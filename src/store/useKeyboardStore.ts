@@ -68,6 +68,10 @@ export interface KeyboardStore {
   introView: 'covered' | 'peek' | 'board';
   openIntro: (from?: 'top' | 'end') => void;
   closeIntro: () => void;
+  /** True until a new visitor first reaches the builder. */
+  firstVisit: boolean;
+  /** A new visitor's introduction ends on a 60% board, and that is the one they start building. */
+  showStarterBoard: () => void;
   config: KeyboardConfig;
   past: KeyboardConfig[];
   future: KeyboardConfig[];
@@ -213,15 +217,22 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   introFrom: 'top',
   introView: 'covered',
   openIntro: (from = 'top') =>
-    set({ introOpen: true, introFrom: from, introView: from === 'end' ? 'board' : 'covered', exploded: true, uiMode: 'build', hideKeycaps: false, xray: false, cameraPreset: 'studio', paintMode: false }),
-  closeIntro: () => set({ introOpen: false, introView: 'covered', exploded: false }),
+    set({ introOpen: true, introFrom: from, introView: from === 'end' ? 'board' : 'covered', exploded: from === 'end', uiMode: 'build', hideKeycaps: false, xray: false, cameraPreset: 'studio', paintMode: false }),
+  closeIntro: () => set({ introOpen: false, introView: 'covered', exploded: false, firstVisit: false }),
+  firstVisit: greet,
+  showStarterBoard: () => {
+    const { config } = get();
+    if (config.layout === '60') return;
+    // Not an edit of the visitor's, so it leaves no undo step
+    set({ config: { ...config, name: config.name.replace(/\d+%/, '60%'), layout: '60', hasKnob: false, keycaps: { ...config.keycaps, perKeyColors: {} } } });
+  },
   config: getInitialConfig(),
   past: [],
   future: [],
   uiMode: 'build',
   activeTab: 'switches',
   theme: 'light',
-  exploded: greet,
+  exploded: false,
   xray: false,
   hideKeycaps: false,
   volume: 0.8,

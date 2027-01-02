@@ -3,19 +3,44 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317181A'/%3E%3Crect x='7' y='7' width='8' height='8' rx='2' fill='%23fff'/%3E%3Crect x='17' y='7' width='8' height='8' rx='2' fill='%239ca3af'/%3E%3Crect x='7' y='17' width='8' height='8' rx='2' fill='%239ca3af'/%3E%3Crect x='17' y='17' width='8' height='8' rx='2' fill='%23fff'/%3E%3C/svg%3E"
-    />
-    <title>KeebSim: build a keyboard and hear it</title>
-    <meta
-      name="description"
-      content="Build a custom mechanical keyboard in 3D and hear how every part changes its sound."
-    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>KeebSim | Mechanical keyboard builder with switch sounds</title>
+    <meta name="description" content="Build a custom mechanical keyboard in 3D and hear it. Try 162 switches, keycaps, cases, plates and foam in your browser. Free, no sign-up." />
+    <meta name="theme-color" content="#E9EAEC" />
+    <link rel="canonical" href="%SITE_URL%/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="KeebSim" />
+    <meta property="og:title" content="KeebSim | Mechanical keyboard builder with switch sounds" />
+    <meta property="og:description" content="Build a custom mechanical keyboard in 3D and hear it. Try 162 switches, keycaps, cases, plates and foam in your browser. Free, no sign-up." />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A custom mechanical keyboard built in KeebSim" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "KeebSim",
+        "url": "%SITE_URL%/",
+        "image": "%SITE_URL%/og.jpg",
+        "description": "Build a custom mechanical keyboard in 3D and hear it. Try 162 switches, keycaps, cases, plates and foam in your browser. Free, no sign-up.",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Any",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>KeebSim: build a mechanical keyboard and hear it</h1>
+      <p>Pick a layout, case, switches, keycaps, plate and foam, see the keyboard in 3D and hear how it sounds. KeebSim needs JavaScript to run.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

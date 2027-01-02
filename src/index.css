@@ -14,7 +14,7 @@
   --color-subtle: var(--text-subtle);
   --color-build: var(--build);
   --animate-arrive: arrive 0.5s ease-out;
-  --animate-float: float 6s ease-in-out infinite;
+  --animate-float: float 3.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
   @keyframes float {
     50% {
       transform: translateY(-8px);

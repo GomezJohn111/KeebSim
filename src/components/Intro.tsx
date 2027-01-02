@@ -101,8 +101,9 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const CLOSING_MS = 900;
 
 /**
- * What the site is, read top to bottom. It ends on the keyboard behind it, taken apart and labelled,
- * and stays there until the visitor clicks it: then it closes up and the builder opens.
+ * What the site is, read top to bottom. It ends on the keyboard behind it: first whole, then, one
+ * scroll further, taken apart and labelled. It stays there until the visitor clicks it: then it
+ * closes up and the builder opens.
  */
 export function Intro() {
   const closeIntro = useKeyboardStore((s) => s.closeIntro);
@@ -110,7 +111,9 @@ export function Intro() {
   const scroller = useRef<HTMLDivElement>(null);
   const inside = useRef<HTMLElement>(null);
   const ending = useRef<HTMLElement>(null);
-  const screen = useRef<HTMLDivElement>(null);
+  const whole = useRef<HTMLDivElement>(null);
+  const apart = useRef<HTMLDivElement>(null);
+  const building = useRef(false);
   const timers = useRef<number[]>([]);
   const demo = useRef<number[]>([]);
   const [open, setOpen] = useState(false);
@@ -127,30 +130,34 @@ export function Intro() {
     for (const s of SOUNDS) soundEngine.preloadPack(getSwitchById(s.config.switch.id).baseSamplePack);
     for (const id of SWITCH_CYCLE) soundEngine.preloadPack(getSwitchById(id).baseSamplePack);
 
-    let peek = false;
-    let board = false;
-    const watch = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.target === ending.current) peek = e.isIntersecting;
-          else board = e.intersectionRatio > 0.6;
-        }
-        useKeyboardStore.setState({ introView: board ? 'board' : peek ? 'peek' : 'covered' });
-      },
-      { root: page, threshold: [0, 0.6, 0.65] }
-    );
-    watch.observe(ending.current!);
-    watch.observe(screen.current!);
+    // The scroll position decides how much of the board shows, and whether it is taken apart
+    const look = () => {
+      const { scrollTop: y, clientHeight: h } = page;
+      const peek = y + h > ending.current!.offsetTop;
+      const introView = y > whole.current!.offsetTop - h * 0.4 ? 'board' : peek ? 'peek' : 'covered';
+      const exploded = y > apart.current!.offsetTop - h * 0.4;
+      const store = useKeyboardStore.getState();
+      if (peek && store.firstVisit) store.showStarterBoard();
+      if (building.current) return;
+      if (store.introView !== introView || store.exploded !== exploded) useKeyboardStore.setState({ introView, exploded });
+    };
+    look();
+    page.addEventListener('scroll', look, { passive: true });
+    window.addEventListener('resize', look);
     return () => {
-      watch.disconnect();
+      page.removeEventListener('scroll', look);
+      window.removeEventListener('resize', look);
       [...timers.current, ...demo.current].forEach(window.clearTimeout);
     };
   }, []);
+
+  const goTo = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
 
   /** Close the keyboard up in front of the visitor, then hand over to the builder. */
   const build = () => {
     if (closing) return;
     if (calm()) return closeIntro();
+    building.current = true;
     setClosing(true);
     useKeyboardStore.setState({ exploded: false });
     timers.current.push(window.setTimeout(closeIntro, CLOSING_MS));
@@ -190,6 +197,8 @@ export function Intro() {
 
   const spec = getSwitchById(config.switch.id);
   const heading = 'text-[30px] font-semibold leading-tight tracking-[-0.025em] md:text-[40px]';
+  const bigHeading = 'text-[30px] font-semibold leading-tight tracking-[-0.025em] md:text-[44px]';
+  const layoutName = LAYOUT_OPTIONS.find((l) => l.id === config.layout)?.name;
 
   return (
     <div ref={scroller} tabIndex={-1} className="scroll-thin fixed inset-0 z-40 overflow-y-auto overflow-x-hidden overscroll-none outline-none">
@@ -214,7 +223,7 @@ export function Intro() {
             <p className="mt-6 max-w-[44ch] text-[16px] leading-relaxed text-muted md:text-[18px]">
               KeebSim is a custom mechanical keyboard you put together in your browser. Pick each part, type on it, and listen to what changes.
             </p>
-            <Button primary className="mt-8 h-10! px-4!" onClick={() => inside.current?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' })}>
+            <Button primary className="mt-8 h-10! px-4!" onClick={() => goTo(inside.current)}>
               See what's inside <ArrowDown className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -249,7 +258,7 @@ export function Intro() {
                   type="button"
                   aria-label={`${part.name}, now ${part.now}. Swap it.`}
                   onClick={() => change(part)}
-                  className="grid w-full grid-cols-[132px_1fr] items-center gap-4 rounded-2xl p-2 text-left transition-colors hover:bg-fill md:grid-cols-[260px_1fr] md:gap-10"
+                  className="grid w-full cursor-pointer grid-cols-[132px_1fr] items-center gap-4 rounded-2xl p-2 text-left md:grid-cols-[260px_1fr] md:gap-10"
                 >
                   <span className="flex h-[112px] items-center justify-center md:h-[180px]">
                     <span className={`flex justify-center transition-transform duration-100 ${tapped === part.name ? 'translate-y-1' : ''}`} style={{ width: part.width }}>
@@ -276,12 +285,12 @@ export function Intro() {
           </p>
           <div className="mt-12 grid gap-4 md:grid-cols-3">
             {SOUNDS.map((s) => (
-              <button key={s.id} type="button" aria-label={`Play ${s.sound}: ${s.tagline}`} onClick={() => play(s)} className="group rounded-2xl p-3 text-left transition-colors hover:bg-fill">
+              <button key={s.id} type="button" aria-label={`Play ${s.sound}: ${s.tagline}`} onClick={() => play(s)} className="cursor-pointer rounded-2xl p-3 text-left">
                 <span className="block aspect-[19/12] w-full">
                   <BuildArt config={s.config} pressed={playing?.id === s.id ? playing.keys : undefined} />
                 </span>
                 <span className="mt-3 flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-ink text-on-ink group-hover:opacity-85">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-ink text-on-ink">
                     <Play className="h-3.5 w-3.5 translate-x-px fill-current" />
                   </span>
                   <span className="min-w-0">
@@ -295,13 +304,23 @@ export function Intro() {
         </div>
       </section>
 
-      <section ref={ending} className="h-full">
+      <section ref={ending}>
         {/* The page thins out over the keyboard, then leaves it the whole screen */}
         <div className="h-32 bg-linear-to-b from-stage to-transparent" />
-        <div ref={screen} className="relative flex h-full flex-col items-center justify-between px-5 pb-8 pt-16 text-center">
+        <div ref={whole} className="relative flex h-dvh flex-col items-center justify-between px-5 pb-8 pt-16 text-center">
+          <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => goTo(apart.current)} className="absolute inset-0 w-full cursor-pointer" />
+          <div className="pointer-events-none relative">
+            <h2 className={bigHeading}>And this is yours</h2>
+            <p className="mt-2 text-[15px] text-muted">Your {layoutName} keyboard. Scroll to look inside.</p>
+          </div>
+          <Button className="relative h-10! px-4!" onClick={() => goTo(apart.current)}>
+            Look inside <ArrowDown className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+        <div ref={apart} className="relative flex h-dvh flex-col items-center justify-between px-5 pb-8 pt-16 text-center">
           <button type="button" tabIndex={-1} aria-hidden="true" onClick={build} className="absolute inset-0 w-full cursor-pointer" />
           <div className={`pointer-events-none relative transition-opacity duration-300 ${closing ? 'opacity-0' : ''}`}>
-            <h2 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] md:text-[44px]">And this is yours</h2>
+            <h2 className={bigHeading}>Layer by layer</h2>
             <p className="mt-2 text-[15px] text-muted">
               <span className="hidden md:inline">Press any key to hear it. </span>Click the keyboard to put it together.
             </p>

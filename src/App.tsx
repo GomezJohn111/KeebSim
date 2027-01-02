@@ -161,7 +161,7 @@ export function App() {
       <KeyboardScene />
       {introOpen && <Intro />}
       {ready && (
-        <div className={introOpen ? 'invisible' : 'animate-arrive'}>
+        <div className={introOpen ? 'hidden' : 'animate-arrive'}>
           <TopBar />
           <CustomizerPanel />
           <BottomBar />
