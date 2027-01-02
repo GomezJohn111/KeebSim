@@ -101,6 +101,8 @@ const DEMO = ['KeyH', 'KeyE', 'KeyL', 'KeyL', 'KeyO', 'Space', 'KeyW', 'KeyO', '
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Long enough for the layers to settle onto each other before the builder arrives. */
 const CLOSING_MS = 900;
+/** How far the page scrolls for each part on the second screen, as a share of the window's height. */
+const PART_SCROLL = 0.55;
 
 /**
  * What the site is, read top to bottom. It ends on the keyboard behind it: first whole, then, one
@@ -140,10 +142,9 @@ export function Intro() {
       const peek = y + h > ending.current!.offsetTop;
       const introView = y > whole.current!.offsetTop - h * 0.4 ? 'board' : peek ? 'peek' : y < h ? 'hero' : 'covered';
       const introStill = introView === 'hero' && y > h * 0.06;
-      // The part nearest the middle of the screen is the one on show
-      const middle = h * (window.innerWidth < 768 ? 0.72 : 0.5);
-      const at = [...list.current!.children].findIndex((li) => li.getBoundingClientRect().bottom > middle);
-      setActive(at < 0 ? list.current!.children.length - 1 : at);
+      // The second screen holds still while the page scrolls through it, showing one part after another
+      const at = Math.floor((y - inside.current!.offsetTop) / (h * PART_SCROLL));
+      setActive(Math.max(0, Math.min(list.current!.children.length - 1, at)));
       const exploded = y > apart.current!.offsetTop - h * 0.4;
       const store = useKeyboardStore.getState();
       if (building.current) return;
@@ -160,6 +161,12 @@ export function Intro() {
   }, []);
 
   const goTo = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
+
+  /** Tabbing to a part that is not on show scrolls it into its turn. */
+  const showPart = (i: number) => {
+    const page = scroller.current!;
+    if (i !== active) page.scrollTop = inside.current!.offsetTop + (i + 0.5) * PART_SCROLL * page.clientHeight;
+  };
 
   /** Close the keyboard up in front of the visitor, then hand over to the builder. */
   const build = () => {
@@ -204,6 +211,9 @@ export function Intro() {
   };
 
   const shown = parts(config, tapped, open);
+  /** The part on show sits in place; those scrolled past have gone up and out, the rest wait below. */
+  const turn = (i: number) =>
+    `transition-[opacity,translate,filter] duration-500 ease-out ${i === active ? '' : `pointer-events-none opacity-0 blur-[6px] ${i < active ? '-translate-y-10' : 'translate-y-10'}`}`;
   const heading = 'text-[38px] font-medium leading-[1.02] tracking-[-0.04em] md:text-[64px] xl:text-[80px]';
   const lead = 'text-[16px] leading-relaxed text-muted md:text-[19px]';
   const layoutName = LAYOUT_OPTIONS.find((l) => l.id === config.layout)?.name;
@@ -244,51 +254,53 @@ export function Intro() {
       </section>
 
       <div aria-hidden="true" className="h-40 bg-linear-to-t from-stage to-transparent" />
-      <section ref={inside} className="bg-stage px-5 pt-24 md:px-12 md:pt-32">
-        <div className="mx-auto max-w-[1400px]">
-          <h2 className={`max-w-[12ch] pb-3 ${heading}`}>Every layer is yours to change</h2>
-          <div className="md:grid md:grid-cols-[1.15fr_1fr] md:gap-16">
-            {/* One part at a time, large. It stays put while the names go by. */}
-            <div className="sticky top-0 z-10 flex h-[46dvh] items-center justify-center bg-stage pt-14 md:h-dvh md:bg-transparent md:pt-0">
-              <div className="relative aspect-square h-full max-h-[680px] max-w-full">
-                {/* The same pool of light the keyboard stands in */}
-                <div aria-hidden="true" className="absolute -inset-[18%] hidden bg-[radial-gradient(closest-side,var(--pool),transparent)] md:block" />
-                {shown.map((part, i) => (
-                  <button
-                    key={part.name}
-                    type="button"
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    onClick={() => change(part)}
-                    className={`absolute inset-0 flex items-center justify-center transition-[opacity,translate,filter] duration-500 ease-out ${i === active ? '' : `pointer-events-none opacity-0 blur-[6px] ${i < active ? '-translate-y-10' : 'translate-y-10'}`}`}
-                  >
-                    <span className={`flex justify-center transition-transform duration-100 ${tapped === part.name ? 'translate-y-1.5' : ''}`} style={{ width: part.width }}>
-                      {part.art}
-                    </span>
-                  </button>
-                ))}
+      {/* One part at a time: its picture and its words share one place, and change together */}
+      <section ref={inside} className="bg-stage" style={{ height: `${100 + shown.length * PART_SCROLL * 100}dvh` }}>
+        <div className="sticky top-0 flex h-dvh flex-col px-5 pb-6 pt-14 md:px-12 md:pb-10">
+          <div className="mx-auto flex min-h-0 w-full max-w-[1400px] flex-1 flex-col">
+            <h2 className="pt-6 text-[30px] font-medium leading-[1.05] tracking-[-0.04em] md:text-[min(56px,7dvh)]">Every layer is yours to change</h2>
+            <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[1.15fr_1fr] md:grid-rows-[minmax(0,1fr)] md:gap-16">
+              <div className="flex min-h-0 min-w-0 items-center justify-center [container-type:size]">
+                <div className="relative size-[min(100cqw,100cqh,680px)]">
+                  {/* The same pool of light the keyboard stands in */}
+                  <div aria-hidden="true" className="absolute -inset-[12%] hidden bg-[radial-gradient(closest-side,var(--pool),transparent)] md:block" />
+                  {shown.map((part, i) => (
+                    <button
+                      key={part.name}
+                      type="button"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      onClick={() => change(part)}
+                      className={`absolute inset-0 flex items-center justify-center ${turn(i)}`}
+                    >
+                      <span className={`flex justify-center transition-transform duration-100 ${tapped === part.name ? 'translate-y-1.5' : ''}`} style={{ width: part.width }}>
+                        {part.art}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-            <ul ref={list} className="md:py-[18dvh]">
-              {shown.map((part, i) => (
-                <li key={part.name} className={`flex min-h-[46dvh] flex-col items-start justify-center transition-opacity duration-500 md:min-h-[64dvh] ${i === active ? '' : 'opacity-20'}`}>
-                  <h3 className="text-[34px] font-medium leading-none tracking-[-0.035em] md:text-[52px]">{part.name}</h3>
-                  <p className={`mt-4 max-w-[30ch] ${lead}`}>{part.line}</p>
-                  <div className="mt-6 flex flex-wrap gap-2">
-                    <Button className="h-10! rounded-full! px-4! text-[14px]!" onClick={() => change(part)}>
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      <span className="sr-only">Swap {part.name}, now </span>
-                      {part.now}
-                    </Button>
-                    {part.name === 'Switches' && (
-                      <Button className="h-10! rounded-full! px-4! text-[14px]!" onClick={() => setOpen((v) => !v)}>
-                        {open ? 'Close it up' : 'Take it apart'}
+              <ul ref={list} className="grid md:self-center">
+                {shown.map((part, i) => (
+                  <li key={part.name} onFocus={() => showPart(i)} className={`flex flex-col items-start [grid-area:1/1] ${turn(i)}`}>
+                    <h3 className="text-[34px] font-medium leading-none tracking-[-0.035em] md:text-[52px]">{part.name}</h3>
+                    <p className={`mt-4 max-w-[30ch] ${lead}`}>{part.line}</p>
+                    <div className="mt-6 flex flex-wrap gap-2">
+                      <Button className="h-10! rounded-full! px-4! text-[14px]!" onClick={() => change(part)}>
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        <span className="sr-only">Swap {part.name}, now </span>
+                        {part.now}
                       </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+                      {part.name === 'Switches' && (
+                        <Button className="h-10! rounded-full! px-4! text-[14px]!" onClick={() => setOpen((v) => !v)}>
+                          {open ? 'Close it up' : 'Take it apart'}
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
       </section>

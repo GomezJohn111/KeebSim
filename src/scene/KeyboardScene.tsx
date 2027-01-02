@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -66,6 +66,16 @@ const PANEL_WIDTH = 344;
 const HERO_LOOK = new THREE.Vector3(-0.6, 0.7, 0.9);
 const HERO_DRIFT = new THREE.Vector3(-1.6, 1.1, 2.2);
 
+/** Says so once the board has been drawn for long enough that its layers have stopped moving. */
+function AfterSettling({ active, then }: { active: boolean; then: () => void }) {
+  const drawn = useRef(0);
+  useFrame((_, delta) => {
+    if (!active) drawn.current = 0;
+    else if ((drawn.current += Math.min(delta, 0.05)) >= 0.6) then();
+  });
+  return null;
+}
+
 function CameraController({
   totalWidth,
   exploded,
@@ -73,6 +83,8 @@ function CameraController({
   sidebarCollapsed,
   introOpen,
   hero,
+  shown,
+  covered,
   sheetOpen,
   typingHidden,
   cameraPreset,
@@ -84,6 +96,10 @@ function CameraController({
   sidebarCollapsed: boolean;
   introOpen: boolean;
   hero: boolean;
+  /** False while the board is still fading in, so that none of the opening movement goes unseen. */
+  shown: boolean;
+  /** The introduction has the board completely hidden. */
+  covered: boolean;
   sheetOpen: boolean;
   typingHidden: boolean;
   cameraPreset: CameraPreset;
@@ -164,8 +180,10 @@ function CameraController({
       controlsRef.current.target.copy(targetLook.current);
       controlsRef.current.update();
     }
-    // Between the close-up and the rest of the introduction the board is out of sight, so the camera cuts
-    if (introOpen && wasHero.current !== null && wasHero.current !== hero && controlsRef.current) {
+    // Out of sight there is nothing to glide for, and gliding would keep redrawing the board behind the page.
+    // Leaving the close-up for the end of the introduction cuts too, as the board was hidden in between.
+    const cut = introOpen && (covered || (wasHero.current !== null && wasHero.current !== hero));
+    if (cut && controlsRef.current) {
       camera.position.copy(targetPos.current);
       controlsRef.current.target.copy(targetLook.current);
       shiftNow.current = [viewShift.current[0], viewShift.current[1]];
@@ -173,7 +191,7 @@ function CameraController({
     }
     wasHero.current = hero;
     userInteracted.current = false;
-  }, [totalWidth, exploded, introOpen, hero, uiMode, sidebarCollapsed, sheetOpen, typingHidden, cameraPreset, resetTick, size.width, size.height, camera]);
+  }, [totalWidth, exploded, introOpen, hero, covered, uiMode, sidebarCollapsed, sheetOpen, typingHidden, cameraPreset, resetTick, size.width, size.height, camera]);
 
   useFrame((_, delta) => {
     const [tx, ty] = viewShift.current;
@@ -187,7 +205,7 @@ function CameraController({
     }
     shiftNow.current = [nx, ny];
 
-    if (userInteracted.current || !controlsRef.current) return;
+    if (userInteracted.current || !controlsRef.current || (hero && !shown)) return;
     const k = 1 - Math.exp(-(hero ? 1.6 : 5.8) * Math.min(delta, 0.05));
     camera.position.lerp(targetPos.current, k);
     controlsRef.current.target.lerp(targetLook.current, k);
@@ -213,7 +231,7 @@ function CameraController({
   );
 }
 
-function KeyboardAssembly() {
+function KeyboardAssembly({ shown }: { shown: boolean }) {
   const config = useKeyboardStore((s) =>
     s.abActiveSlot === 'snapshot' && s.abSnapshot ? s.abSnapshot.config : s.config
   );
@@ -263,7 +281,10 @@ function KeyboardAssembly() {
         uiMode={uiMode}
         sidebarCollapsed={sidebarCollapsed}
         introOpen={introOpen}
-        hero={introOpen && introView === 'hero'}
+        // The parts and sound screens hide the board, so it waits there ready in the close-up it will return to
+        hero={introOpen && (introView === 'hero' || introView === 'covered')}
+        shown={shown}
+        covered={introOpen && introView === 'covered'}
         sheetOpen={sheetOpen}
         typingHidden={typingHidden}
         cameraPreset={cameraPreset}
@@ -354,17 +375,25 @@ function KeyboardAssembly() {
 export function KeyboardScene() {
   const theme = useKeyboardStore((s) => s.theme);
   const isDark = theme === 'dark';
-  // While the introduction hides the board there is nothing to draw, and drawing it makes scrolling stutter
-  const hidden = useKeyboardStore((s) => s.introOpen && s.introView === 'covered');
-  const still = useKeyboardStore((s) => s.introOpen && s.introStill);
-
+  // While the introduction hides the board, or slides over the close-up, drawing it makes scrolling stutter.
+  const rest = useKeyboardStore((s) => s.introOpen && (s.introStill || s.introView === 'covered'));
+  // It may only rest once it has drawn the picture it will be left showing: coming back up from the end,
+  // the camera and the layers still have to get to the close-up.
+  const away = useKeyboardStore((s) => !s.introOpen || s.introView === 'peek' || s.introView === 'board');
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (away) setReady(false);
+  }, [away]);
+  // Out of sight until it has settled, then it fades in. It never pops into place, on opening or on the way back up.
+  // (1% rather than none: a wholly invisible canvas can stall the page while it loads.)
+  const shown = away || ready;
   return (
     <div
-      className="stage-canvas-root fixed inset-0 w-full h-full border-0 outline-none select-none"
+      className={`stage-canvas-root fixed inset-0 w-full h-full border-0 outline-none select-none ${shown ? 'transition-opacity duration-[1200ms] ease-out' : 'opacity-[0.01]'}`}
       tabIndex={-1}
     >
       <Canvas
-        frameloop={still ? 'never' : hidden ? 'demand' : 'always'}
+        frameloop={rest && ready ? 'never' : 'always'}
         shadows
         dpr={[1, 2]}
         tabIndex={-1}
@@ -403,7 +432,8 @@ export function KeyboardScene() {
           <Lightformer form="rect" intensity={isDark ? 0.7 : 1.3} position={[0, 3, 15]} rotation={[0, Math.PI, 0]} scale={[24, 5, 1]} />
         </Environment>
 
-        <KeyboardAssembly />
+        <KeyboardAssembly shown={shown} />
+        <AfterSettling active={!away && !ready} then={() => setReady(true)} />
 
       </Canvas>
     </div>
