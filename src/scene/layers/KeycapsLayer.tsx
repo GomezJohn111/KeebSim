@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { soundEngine } from '../../audio/soundEngine';
 import { useKeyboardStore } from '../../store/useKeyboardStore';
 import { KeyboardConfig, KeyDef, LayoutGeometry } from '../../types/keyboard';
+import { keyColor } from '../../utils/keyColor';
 import { keyStateBus } from '../../utils/keyStateBus';
 import { ArtisanCap } from '../artisans';
 import { getKeycapBodyGeometry, getKnobGeometry, UNIT } from '../geometries';
@@ -18,17 +19,6 @@ interface KeycapsLayerProps {
   paintTool: 'brush' | 'eraser';
   onPaintKey: (code: string) => void;
   onEraseKey: (code: string) => void;
-}
-
-function getKeyBaseColor(key: KeyDef, config: KeyboardConfig): string {
-  const custom = config.keycaps.perKeyColors[key.code];
-  if (custom) return custom;
-  const { gradient } = config.keycaps.colors;
-  if (gradient) return `#${new THREE.Color(gradient[0]).lerp(new THREE.Color(gradient[1]), Math.min(1, key.row / 4)).getHexString()}`;
-  if (key.zone === 'space') return config.keycaps.colors.space;
-  if (key.zone === 'accent') return config.keycaps.colors.accent;
-  if (key.zone === 'modifier') return config.keycaps.colors.modifier;
-  return config.keycaps.colors.alpha;
 }
 
 function contrastLegend(hex: string, preferred: string): string {
@@ -111,7 +101,7 @@ function SingleKeycap({
   const hasHomingBar = keyDef.code === 'KeyF' || keyDef.code === 'KeyJ' || keyDef.code === 'Numpad5';
   const isLowProfile = config.formFactor === 'low-profile';
 
-  const baseColor = getKeyBaseColor(keyDef, config);
+  const baseColor = keyColor(keyDef, config.keycaps);
   const legendColor = contrastLegend(baseColor, config.keycaps.colors.legend);
 
   const bodyGeom = useMemo(

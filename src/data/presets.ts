@@ -1,4 +1,5 @@
 import { KeyboardConfig } from '../types/keyboard';
+import { KEYCAP_COLORWAYS } from './catalog';
 
 export interface BuildPreset {
   id: string;
@@ -481,5 +482,55 @@ export const BUILD_PRESETS: BuildPreset[] = [
     },
   },
 ];
+
+/** A build written as its differences from the first one. */
+function variant(id: string, label: string, tagline: string, colorwayId: string, change: Partial<Omit<KeyboardConfig, 'keycaps'>> & { keycaps?: Partial<KeyboardConfig['keycaps']> }): BuildPreset {
+  const base = structuredClone(BUILD_PRESETS[0].config);
+  const colors = { ...KEYCAP_COLORWAYS.find((c) => c.id === colorwayId)!.colors };
+  return { id, label, tagline, config: { ...base, ...change, name: label, keycaps: { ...base.keycaps, colorwayId, colors, ...change.keycaps } } };
+}
+
+const mods = (patch: Partial<KeyboardConfig['mods']>): KeyboardConfig['mods'] => ({
+  caseFoam: 'poron',
+  plateFoam: false,
+  peSwitchPad: false,
+  tapeModLayers: 0,
+  forceBreak: true,
+  ...patch,
+});
+
+BUILD_PRESETS.push(
+  variant('rosewood-75', 'Rosewood Walnut 75%', 'Walnut, FR4, Akko Rosewood', 'mountain', {
+    case: { material: 'wood', finish: 'matte', color: '#6D4C37', mount: 'gasket' },
+    plate: 'fr4',
+    mods: mods({ tapeModLayers: 1 }),
+    switch: { id: 'akko-rosewood', lubed: true, filmed: false },
+  }),
+  variant('fade-65', 'Purple Fade 65%', 'SAL caps, PC plate, Akko Creamy Purple', 'grad-purple', {
+    layout: '65',
+    hasKnob: false,
+    case: { material: 'aluminum', finish: 'anodized', color: '#1F2024', mount: 'gasket' },
+    mods: mods({ peSwitchPad: true }),
+    switch: { id: 'akko-creamy-purple-u1', lubed: true, filmed: false },
+    keycaps: { profile: 'sal' },
+  }),
+  variant('alice-mao', 'Pink Alice', 'MAO caps, PC case, Akko Jelly Pink', 'grad-pink', {
+    layout: 'alice',
+    hasKnob: false,
+    case: { material: 'polycarbonate', finish: 'frosted', color: '#F3C9D6', mount: 'gasket' },
+    mods: mods({ caseFoam: 'eva', peSwitchPad: true }),
+    switch: { id: 'akko-jelly-pink', lubed: true, filmed: false },
+    keycaps: { profile: 'mao' },
+  }),
+  variant('marrs-tkl', 'Marrs Green TKL', 'Brass plate, no foam, Akko Mirror', 'marrs-green', {
+    layout: 'tkl',
+    hasKnob: false,
+    case: { material: 'aluminum', finish: 'anodized', color: '#232427', mount: 'top' },
+    plate: 'brass',
+    mods: mods({ caseFoam: 'none' }),
+    switch: { id: 'akko-mirror', lubed: false, filmed: false },
+    keycaps: { material: 'abs' },
+  })
+);
 
 export const DEFAULT_CONFIG: KeyboardConfig = structuredClone(BUILD_PRESETS[0].config);

@@ -7,7 +7,7 @@ import { keyStateBus } from '../../utils/keyStateBus';
 import { ForceCurve } from '../art/ForceCurve';
 import { SwitchArt } from '../art/SwitchArt';
 import { playTap } from '../soundControls';
-import { Section, Segmented, Tile, TileGrid, Toggle } from '../ui';
+import { Section, Segmented, Select, Tile, TileGrid, Toggle } from '../ui';
 
 const KINDS: Array<{ id: 'All' | SwitchType; label: string }> = [
   { id: 'All', label: 'All' },
@@ -131,7 +131,7 @@ export function SwitchesPanel() {
             setMaker('');
           }}
         />
-        <div className="flex items-center gap-2 border-b border-line pb-2 focus-within:border-ink">
+        <div className="flex items-center gap-2 border-b border-line pb-1 focus-within:border-ink">
           <Search className="h-3.5 w-3.5 text-subtle" />
           <input
             type="search"
@@ -141,19 +141,15 @@ export function SwitchesPanel() {
             placeholder="Search switches"
             className="w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:text-subtle"
           />
-          <select
-            aria-label="Switch maker"
+          <Select
+            label="Switch maker"
+            align="right"
+            width={200}
+            className="max-w-[45%] shrink-0"
+            options={[{ id: '', label: 'All makers' }, ...makers.map((m) => ({ id: m, label: m }))]}
             value={maker}
-            onChange={(e) => setMaker(e.target.value)}
-            className="max-w-[40%] shrink-0 cursor-pointer bg-transparent text-right text-[12px] text-muted outline-none hover:text-ink"
-          >
-            <option value="">All makers</option>
-            {makers.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
+            onChange={setMaker}
+          />
         </div>
         <div role="group" aria-label="Switch feel" className="flex justify-between">
           {KINDS.map((k) => (

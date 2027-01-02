@@ -8,7 +8,7 @@ import { AutoPlayPattern } from '../types/keyboard';
 import { getConfigDiffSummary } from '../utils/share';
 import { startPlaying, stopPlaying, VolumeControl } from './soundControls';
 import { SpectrumBars } from './SpectrumBars';
-import { Button, IconButton, Segmented } from './ui';
+import { Button, IconButton, Segmented, Select } from './ui';
 
 const PATTERNS: Array<{ id: AutoPlayPattern; label: string }> = [
   { id: 'cadence', label: 'Typing' },
@@ -82,21 +82,14 @@ function SoundTest() {
 
       <div className="panel pointer-events-auto mx-auto w-full max-w-[820px] p-4 md:p-5">
         <div className="flex items-baseline justify-between gap-3 text-[13px] text-muted">
-          <select
+          <Select
+            label="Passage to type"
+            width={260}
+            className="-ml-2"
+            options={TYPING_PASSAGES.map((p, i) => ({ id: i, label: p.title }))}
             value={passageIdx}
-            onChange={(e) => {
-              setPassageIdx(Number(e.target.value));
-              e.target.blur();
-            }}
-            className="-ml-1 min-w-0 rounded bg-transparent text-[13px] hover:text-ink"
-            aria-label="Passage to type"
-          >
-            {TYPING_PASSAGES.map((p, i) => (
-              <option key={p.id} value={i} className="bg-solid text-ink">
-                {p.title}
-              </option>
-            ))}
-          </select>
+            onChange={setPassageIdx}
+          />
           <div className="flex items-center gap-4 tabular-nums">
             <span>{wpm} wpm</span>
             <span>{accuracy}% accurate</span>

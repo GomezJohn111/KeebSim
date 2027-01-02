@@ -1,5 +1,6 @@
-import { CSSProperties, ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { CSSProperties, ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, ChevronDown, Plus, X } from 'lucide-react';
 
 const cx = (...parts: Array<string | false | undefined>) => parts.filter(Boolean).join(' ');
 
@@ -157,43 +158,150 @@ export function Button({ primary, onClick, children, id, className }: { primary?
   );
 }
 
-/** A button that opens a small list. Closes on outside click, Escape, or choosing something. */
-export function Menu({ id, label, button, align = 'left', width = 224, className, children }: { id?: string; label: string; button: ReactNode; align?: 'left' | 'right'; width?: number; className?: string; children: ReactNode }) {
+/** Moves focus inside an open list or grid with the arrow keys. */
+function arrowTo(items: HTMLElement[], from: HTMLElement | null, key: string): HTMLElement | undefined {
+  const at = from ? items.indexOf(from) : -1;
+  if (key === 'Home') return items[0];
+  if (key === 'End') return items[items.length - 1];
+  if (at < 0) return items[0];
+  if (key === 'ArrowLeft') return items[Math.max(0, at - 1)];
+  if (key === 'ArrowRight') return items[Math.min(items.length - 1, at + 1)];
+  // Up and down go by what is on screen, so they work in a grid as well as a list.
+  const here = items[at].getBoundingClientRect();
+  const sign = key === 'ArrowDown' ? 1 : -1;
+  return items
+    .map((el) => ({ el, r: el.getBoundingClientRect() }))
+    .filter(({ r }) => (r.top - here.top) * sign > 4)
+    .sort((a, b) => (a.r.top - b.r.top) * sign || Math.abs(a.r.left - here.left) - Math.abs(b.r.left - here.left))[0]?.el;
+}
+
+/**
+ * A button that opens a small list. It floats above the page so no panel can clip it, opens upward
+ * when there is no room below, and closes on outside click, Escape, or choosing something.
+ */
+export function Menu({ id, label, button, align = 'left', width = 224, className, triggerClassName, maxHeight, children }: { maxHeight?: number; id?: string; label: string; button: ReactNode; align?: 'left' | 'right'; width?: number; className?: string; triggerClassName?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<CSSProperties>();
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const byKeyboard = useRef(false);
+
+  const close = (refocus: boolean) => {
+    setOpen(false);
+    if (refocus) trigger.current?.focus();
+  };
+
+  useLayoutEffect(() => {
+    if (!open || !trigger.current) return;
+    const r = trigger.current.getBoundingClientRect();
+    const w = Math.min(width, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, align === 'left' ? r.left : r.right - w));
+    const below = window.innerHeight - r.bottom - 16;
+    const above = r.top - 16;
+    const up = below < 260 && above > below;
+    setPlace({ left, width: w, maxHeight: Math.min(up ? above : below, maxHeight ?? Infinity), ...(up ? { bottom: window.innerHeight - r.top + 8 } : { top: r.bottom + 8 }) });
+  }, [open, align, width, maxHeight]);
+
+  // Opened from the keyboard: start on the current choice
+  useEffect(() => {
+    if (!open || !place || !byKeyboard.current) return;
+    byKeyboard.current = false;
+    (sheet.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? sheet.current?.querySelector('button'))?.focus();
+  }, [open, place]);
+
   useEffect(() => {
     if (!open) return;
+    const outside = (e: Event) => !root.current?.contains(e.target as Node) && !sheet.current?.contains(e.target as Node);
     const onPointer = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
+      if (outside(e)) setOpen(false);
+    };
+    const onScroll = (e: Event) => {
+      if (outside(e)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') close(Boolean(sheet.current?.contains(document.activeElement)));
     };
+    const onResize = () => setOpen(false);
     window.addEventListener('pointerdown', onPointer, true);
+    window.addEventListener('scroll', onScroll, true);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('pointerdown', onPointer, true);
+      window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
     };
   }, [open]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Tab') return close(true);
+    if (!/^(Arrow|Home|End)/.test(e.key)) return;
+    // Arrows steer the list; they shouldn't also type on the keyboard
+    e.preventDefault();
+    e.stopPropagation();
+    const items = [...(sheet.current?.querySelectorAll<HTMLElement>('button') ?? [])];
+    arrowTo(items, document.activeElement as HTMLElement, e.key)?.focus();
+  };
+
   return (
     <div ref={root} className={cx('relative', className)}>
       <button
+        ref={trigger}
         id={id}
         type="button"
         aria-label={label}
+        aria-haspopup="true"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className={cx('inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg px-2 text-[13px] text-muted transition-colors hover:bg-fill hover:text-ink', open && 'bg-fill text-ink')}
+        onClick={(e) => {
+          byKeyboard.current = e.detail === 0;
+          setPlace(undefined);
+          setOpen(!open);
+        }}
+        className={cx('inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg px-2 text-[13px] text-muted transition-colors hover:bg-fill hover:text-ink', open && 'bg-fill text-ink', triggerClassName)}
       >
         {button}
       </button>
-      {open && (
-        <div onClick={() => setOpen(false)} className={cx('sheet absolute top-full z-50 mt-2 max-h-[70vh] overflow-y-auto scroll-thin p-1.5', align === 'left' ? 'left-0' : 'right-0')} style={{ width }}>
-          {children}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={sheet}
+            onKeyDown={onKeyDown}
+            onClick={(e) => (e.target as HTMLElement).closest('button') && close(e.detail === 0)}
+            className="sheet fixed z-50 overflow-y-auto scroll-thin p-1.5"
+            style={place ?? { visibility: 'hidden' }}
+          >
+            {children}
+          </div>,
+          document.body
+        )}
     </div>
+  );
+}
+
+/** One choice from a list, in place of the browser's own dropdown. */
+export function Select<T extends string | number>({ label, options, value, onChange, align = 'left', width = 220, className }: { label: string; options: ReadonlyArray<{ id: T; label: string }>; value: T; onChange: (id: T) => void; align?: 'left' | 'right'; width?: number; className?: string }) {
+  const current = options.find((o) => o.id === value);
+  return (
+    <Menu
+      label={`${label}: ${current?.label ?? ''}`}
+      align={align}
+      width={width}
+      maxHeight={360}
+      className={cx('min-w-0', className)}
+      triggerClassName="max-w-full"
+      button={
+        <>
+          <span className="truncate">{current?.label}</span>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+        </>
+      }
+    >
+      {options.map((o) => (
+        <MenuItem key={o.id} label={o.label} checked={o.id === value} onClick={() => onChange(o.id)} />
+      ))}
+    </Menu>
   );
 }
 

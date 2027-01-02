@@ -1,7 +1,7 @@
-import { ChevronDown, MoreHorizontal, Redo2, Undo2 } from 'lucide-react';
-import { BUILD_PRESETS } from '../data/presets';
+import { MoreHorizontal, Redo2, Undo2 } from 'lucide-react';
 import { useKeyboardStore } from '../store/useKeyboardStore';
 import { CameraPreset } from '../types/keyboard';
+import { BuildPicker } from './BuildPicker';
 import { openSection, SECTIONS, sectionOf } from './navigation';
 import { Button, IconButton, Menu, MenuItem, MenuRule } from './ui';
 
@@ -29,7 +29,6 @@ function NavLink({ id, label, active, onClick }: { id: string; label: string; ac
 }
 
 export function TopBar() {
-  const name = useKeyboardStore((s) => s.config.name);
   const canUndo = useKeyboardStore((s) => s.past.length > 0);
   const canRedo = useKeyboardStore((s) => s.future.length > 0);
   const uiMode = useKeyboardStore((s) => s.uiMode);
@@ -47,24 +46,7 @@ export function TopBar() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-30 flex h-14 bg-linear-to-b from-stage via-stage/85 to-transparent items-center justify-between gap-2 px-3 md:grid md:grid-cols-[1fr_auto_1fr] md:px-4">
-      <Menu
-        id="btn-presets"
-        label="Choose a build"
-        width={272}
-        className="min-w-0 justify-self-start"
-        button={
-          <>
-            <span className="max-w-[104px] truncate text-[14px] font-semibold text-ink md:max-w-[120px] lg:max-w-[200px]">{name || 'KeebSim'}</span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0" />
-          </>
-        }
-      >
-        {BUILD_PRESETS.map((p) => (
-          <MenuItem key={p.id} label={p.label} detail={p.tagline} checked={name === p.label} onClick={() => store().loadPreset(p.id)} />
-        ))}
-        <MenuRule />
-        <MenuItem label="Start over" onClick={() => store().resetToDefault()} />
-      </Menu>
+      <BuildPicker />
 
       <nav aria-label="Keyboard parts" className="hidden items-center md:flex">
         {SECTIONS.map((s) => (
