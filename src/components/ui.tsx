@@ -148,7 +148,7 @@ export function Button({ primary, onClick, children, id, className }: { primary?
       type="button"
       onClick={onClick}
       className={cx(
-        'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-[background-color,opacity]',
+        'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-[background-color,opacity,scale] duration-150 ease-out active:scale-[0.97]',
         primary ? 'bg-ink text-on-ink hover:opacity-85' : 'bg-fill text-ink hover:bg-fill-strong',
         className
       )}
