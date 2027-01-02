@@ -46,6 +46,9 @@ const CASE: Record<KeyboardConfig['case']['material'], PlateAcoustics> = {
   abs: { hz: 405, t60: 0.075, gain: 0.58 },
 };
 
+/** How much of the PE pad's pop gets through. A soft plate lands too gently to excite the film fully. */
+const PE_POP: Record<KeyboardConfig['plate'], number> = { aluminum: 1, brass: 1, 'carbon-fiber': 1, fr4: 0.95, polycarbonate: 0.8, pom: 0.7 };
+
 /** Frequency ratios for a stiff rectangular panel. Inharmonic, which is what stops it sounding like a tone. */
 const PANEL_RATIOS = [1, 1.47, 2.09, 2.56, 3.14];
 /** Ratios of a free bar, used for metallic case ping. */
@@ -110,14 +113,33 @@ export function getToneBands(config: KeyboardConfig): ToneBand[] {
   const height = CAP_HEIGHT[config.keycaps.profile];
   // Soft plates and tall caps swallow the switch's own brightness.
   const crisp = (config.plate === 'pom' ? 0.45 : config.plate === 'polycarbonate' ? 0.8 : 1) / Math.max(1, height);
+  const foam = config.mods.caseFoam;
+  const pop = config.mods.peSwitchPad ? PE_POP[config.plate] : 0;
   return [
+    // Case foam. An empty case booms; each filling takes away a different part of the sound.
+    { hz: 290, q: 1.1, db: { none: 4, eva: -3, poron: -1, silicone: -5 }[foam] },
+    { hz: 1100, q: 0.9, db: { none: 0, eva: 2.5, poron: -2.5, silicone: -4 }[foam] },
+    { hz: 4200, q: 0.7, db: { none: 1.5, eva: 0.5, poron: -3.5, silicone: -6 }[foam] },
+    // PE pad: a lift where the pop sits, with a little of the weight below it taken out.
+    { hz: 1750, q: 1.4, db: 9 * pop },
+    { hz: 520, q: 1.1, db: -4 * pop },
+    // Plate foam takes the hollow ring from between the plate and the circuit board.
+    { hz: 2600, q: 1, db: config.mods.plateFoam ? -4 : 0 },
     { hz: voice.cushionHz || voice.bottomHz, q: 1.5, db: voice.cushionHz ? 7 : 7 * crisp },
     { hz: voice.topHz * 1.9, q: 1.2, db: voice.cushionHz ? -6 : 5 * crisp },
-    { hz: plate.hz * (plate.hz < 600 ? 1 : 1.3), q: 1.3, db: config.mods.plateFoam ? 3 : 5 },
+    { hz: plate.hz * (plate.hz < 600 ? 1 : 1.3), q: 1.3, db: config.mods.plateFoam ? 0 : 5 },
     { hz: (cap.hz * 1.4) / Math.pow(height, 0.8), q: 1.3, db: { pbt: -2.5, abs: 3, pc: 4.5, ceramic: 6, pudding: 0.5, pom: -4.5, wood: -3.5, metal: 7, jelly: -1.5, frosted: 3, marble: 2 }[config.keycaps.material] },
     // The hollow under the cap: taller caps hold more air and speak lower.
     { hz: 620 / height, q: 1.2, db: 5 * (height - 0.72) },
   ];
+}
+
+/**
+ * Foam soaks up the ring that follows each hit. This is how far the recording's tail is pulled down
+ * after the impact, as a share of its level: 1 leaves it alone.
+ */
+export function recordedTail(config: KeyboardConfig): number {
+  return { none: 1, eva: 0.5, poron: 0.4, silicone: 0.2 }[config.mods.caseFoam] * (config.mods.plateFoam ? 0.7 : 1);
 }
 
 export function getBoardModes(config: KeyboardConfig, size: KeySize, kind: StrikeKind): Mode[] {
@@ -174,25 +196,25 @@ export function getBoardModes(config: KeyboardConfig, size: KeySize, kind: Strik
 
   // PE pad: a taut film under the switches that adds the "marble" pop around 1.3-2 kHz.
   //     A soft plate or a tall, heavy cap lands too gently to excite it, so the pop gives way to thock.
-  if (mods.peSwitchPad && !isUp) {
-    const pop = { aluminum: 1, brass: 1, 'carbon-fiber': 1, fr4: 0.9, polycarbonate: 0.55, pom: 0.34 }[config.plate];
-    const g = (pop * (voice.cushionHz ? 0.3 : 1)) / height;
-    modes.push({ hz: size === 'space' ? 980 : 1340, t60: 0.024, gain: 0.44 * g });
-    modes.push({ hz: size === 'space' ? 1510 : 2060, t60: 0.016, gain: 0.24 * g });
+  if (mods.peSwitchPad) {
+    const g = (PE_POP[config.plate] * (voice.cushionHz ? 0.3 : 1) * (isUp ? 0.4 : 1)) / height;
+    modes.push({ hz: size === 'space' ? 980 : 1340, t60: 0.024, gain: 1.0 * g });
+    modes.push({ hz: size === 'space' ? 1510 : 2060, t60: 0.016, gain: 0.6 * g });
   }
 
   // Case: the hollow body, and where thock lives. Foam and tape shorten its ring far more than they quieten
   // the first hit, which is why a stuffed board sounds deep and dry rather than thin.
   const body = CASE[config.case.material];
-  const foamDamp = { none: 1, eva: 0.62, poron: 0.52, silicone: 0.34 }[foam];
+  const ring = { none: 1.8, eva: 0.75, poron: 0.6, silicone: 0.35 }[foam];
+  const weight = { none: 1.15, eva: 0.82, poron: 0.86, silicone: 0.6 }[foam];
   const mount = { gasket: 0.84, top: 0.9, tray: 1.1 }[config.case.mount];
   const slim = config.formFactor === 'low-profile' ? 1.5 : 1;
   const tape = 1 - mods.tapeModLayers * 0.05;
   PANEL_RATIOS.slice(0, 4).forEach((r, i) =>
     modes.push({
       hz: body.hz * r * slim * tape,
-      t60: (body.t60 * (0.35 + foamDamp * 0.65)) / Math.pow(r, 0.7),
-      gain: (body.gain * reach * (isUp ? 1 : voice.bodyGain) * mount * (0.74 + foamDamp * 0.26) * (isUp ? 0.3 : 1) * (size === 'space' ? 1.45 : 1)) / (i * 0.7 + 1),
+      t60: (body.t60 * ring) / Math.pow(r, 0.7),
+      gain: (body.gain * reach * (isUp ? 1 : voice.bodyGain) * mount * weight * (isUp ? 0.3 : 1) * (size === 'space' ? 1.45 : 1)) / (i * 0.7 + 1),
     })
   );
 

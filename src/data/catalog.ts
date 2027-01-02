@@ -2073,10 +2073,10 @@ export const CASE_FOAMS: Array<{
   soundNote: string;
   color: string;
 }> = [
-  { id: 'none', name: 'No Foam', shortName: 'None', soundNote: 'Open resonance', color: '#CBD2DA' },
-  { id: 'poron', name: 'Poron Foam', shortName: 'Poron', soundNote: 'Soft, warm thock', color: '#26292E' },
-  { id: 'eva', name: 'EVA Foam', shortName: 'EVA', soundNote: 'Firm and balanced', color: '#393E47' },
-  { id: 'silicone', name: 'Silicone Pour', shortName: 'Silicone', soundNote: 'Ultra-dense damp', color: '#7D8590' },
+  { id: 'none', name: 'No Foam', shortName: 'None', soundNote: 'Hollow, with a ringing tail', color: '#CBD2DA' },
+  { id: 'poron', name: 'Poron Foam', shortName: 'Poron', soundNote: 'Soft and warm, short tail', color: '#26292E' },
+  { id: 'eva', name: 'EVA Foam', shortName: 'EVA', soundNote: 'Tight, keeps some snap', color: '#393E47' },
+  { id: 'silicone', name: 'Silicone Pour', shortName: 'Silicone', soundNote: 'Dense, dry and quietest', color: '#7D8590' },
 ];
 
 export const STABILIZER_OPTIONS: Array<{

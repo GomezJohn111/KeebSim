@@ -2,7 +2,7 @@
 import type { SwitchId } from '../types/keyboard';
 import { describe, expect, it } from 'vitest';
 import { computeAcousticProfile } from '../audio/acousticProfile';
-import { getBoardModes, renderStrike } from '../audio/modalSynth';
+import { getBoardModes, getToneBands, recordedTail, renderStrike } from '../audio/modalSynth';
 import { KEYCAP_MATERIALS, KEYCAP_PROFILES, PLATES, SWITCHES } from '../data/catalog';
 import { BUILD_PRESETS, DEFAULT_CONFIG } from '../data/presets';
 import { getStemShape } from '../scene/geometries';
@@ -170,6 +170,10 @@ describe('what Akko says about its own switches', () => {
     expect(center('akko-rosewood')).toBeLessThan(center('akko-botany'));
   });
 
+  it('gives Matcha Green Pro the deeper sound of the two', () => {
+    expect(center('akko-v3-matcha-green-pro')).toBeLessThan(center('akko-matcha-green'));
+  });
+
   it('keeps AstroAim lower-pitched than Astrolink', () => {
     expect(center('akko-astroaim')).toBeLessThan(center('akko-astrolink'));
   });
@@ -180,5 +184,30 @@ describe('what Akko says about its own switches', () => {
         expect(center(deep), `${deep} under ${bright}`).toBeLessThan(center(bright));
       }
     }
+  });
+});
+
+describe('foam', () => {
+  const bare = { ...DEFAULT_CONFIG.mods, caseFoam: 'none', plateFoam: false, peSwitchPad: false, tapeModLayers: 0 } as const;
+  const with_ = (patch: Partial<KeyboardConfig['mods']>) => build({ mods: { ...bare, ...patch } });
+  /** Energy left in a strike after the first 40 ms. */
+  const tail = (config: KeyboardConfig) => energy(renderStrike(config, 'space', 'down', SR, 1).slice(Math.round(SR * 0.04)));
+  /** What the build does to the recorded keystroke around one frequency. */
+  const eq = (config: KeyboardConfig, hz: number) =>
+    getToneBands(config).reduce((db, b) => db + (Math.abs(Math.log2(b.hz / hz)) < 0.2 ? b.db : 0), 0);
+
+  it('shortens the ring, most of all with poured silicone', () => {
+    const order = (['none', 'eva', 'poron', 'silicone'] as const).map((caseFoam) => with_({ caseFoam }));
+    for (let i = 1; i < order.length; i++) {
+      expect(tail(order[i])).toBeLessThan(tail(order[i - 1]));
+      expect(recordedTail(order[i])).toBeLessThan(recordedTail(order[i - 1]));
+    }
+    expect(tail(order[0])).toBeGreaterThan(tail(order[3]) * 4);
+  });
+
+  it('changes the recorded keystroke too, not only the calculated one', () => {
+    expect(eq(with_({}), 290) - eq(with_({ caseFoam: 'silicone' }), 290)).toBeGreaterThan(6);
+    expect(eq(with_({ peSwitchPad: true }), 1750) - eq(with_({}), 1750)).toBeGreaterThan(4);
+    expect(eq(with_({}), 2600) - eq(with_({ plateFoam: true }), 2600)).toBeGreaterThan(2);
   });
 });

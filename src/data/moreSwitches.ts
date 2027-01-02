@@ -128,7 +128,7 @@ export const MORE_SWITCHES: SwitchSpec[] = [
     'Cushioned tactile: a bump without the noise.', ['#EFEFEC', '#26272A', 1], '#E9C95A', { bump: 0.45 }),
   make('akko-v3-creamy-purple-pro', 'Akko V3 Creamy Purple Pro', 'Purple Pro', 'Akko', 'Tactile', [30, 60, 2.0, 3.0], 'PA66 / PA66 / Nylon', 'bump',
     'Very short travel with a big bump at the top.', ['#E4B6DA', '#C773B6', 1], '#E9E5C8', { bump: 0.7 }),
-  make('akko-v3-matcha-green-pro', 'Akko V3 Matcha Green Pro', 'Matcha Pro', 'Akko', 'Linear', [50, 60, 2.0, 3.8], 'PC / Nylon / POM', 'creamy',
+  make('akko-v3-matcha-green-pro', 'Akko V3 Matcha Green Pro', 'Matcha Pro', 'Akko', 'Linear', [50, 60, 2.0, 3.8], 'PC / Nylon / POM', 'deep',
     'Heavier, dustproof Matcha with a deeper tone.', ['#7FAE7C', '#4E9A58', 0.75], '#4E9A58', { walled: true }),
   make('akko-v3-crystal-pro', 'Akko V3 Crystal Pro', 'Crystal Pro', 'Akko', 'Linear', [45, 52, 2.0, 3.8], 'PC / PC / POM', 'clack',
     'All-clear dustproof linear on an 18 mm spring.', ['#EEF2F1', '#E4E9E8', 0.5], '#E6EAEC', { walled: true }),

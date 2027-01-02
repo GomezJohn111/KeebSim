@@ -279,7 +279,20 @@ export function CaseLayer({
   });
 
   const renderCaseMaterial = (opacity: number, depthWrite = true) =>
-    isPC || isAcrylic ? (
+    woodTex ? (
+      // Oiled hardwood: a soft satin coat over the grain
+      <meshPhysicalMaterial
+        key="wood"
+        map={woodTex}
+        metalness={0}
+        roughness={Math.max(0.3, roughness - 0.2)}
+        clearcoat={config.case.finish === 'glossy' ? 0.9 : 0.35}
+        clearcoatRoughness={config.case.finish === 'glossy' ? 0.08 : 0.32}
+        transparent={isTranslucentCase}
+        opacity={opacity}
+        depthWrite={depthWrite}
+      />
+    ) : isPC || isAcrylic ? (
       <meshPhysicalMaterial
         color={config.case.color}
         metalness={matSpec.metalness}
@@ -293,10 +306,9 @@ export function CaseLayer({
     ) : (
       <meshStandardMaterial
         // A texture only takes effect on a fresh material, so make one when it comes or goes
-        key={`${Boolean(woodTex)}_${Boolean(brushedMap)}`}
-        map={woodTex ?? undefined}
+        key={`metal_${Boolean(brushedMap)}`}
         roughnessMap={brushedMap ?? undefined}
-        color={woodTex ? '#FFFFFF' : config.case.color}
+        color={config.case.color}
         metalness={matSpec.metalness}
         roughness={roughness}
         transparent={isTranslucentCase}

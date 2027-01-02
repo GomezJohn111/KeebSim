@@ -2,7 +2,7 @@ import { getSwitchById } from '../data/catalog';
 import { getLayoutGeometry } from '../data/layouts';
 import { AutoPlayPattern, KeyboardConfig, KeyDef } from '../types/keyboard';
 import { computeAcousticProfile } from './acousticProfile';
-import { getToneBands, KeySize, keyVoice, renderClick, renderScratch, renderStrike, StrikeKind } from './modalSynth';
+import { getToneBands, KeySize, keyVoice, recordedTail, renderClick, renderScratch, renderStrike, StrikeKind } from './modalSynth';
 import { getSwitchVoice } from './switchVoice';
 
 /** [start, duration, time of the impact within the slice], in seconds. */
@@ -334,6 +334,7 @@ class SoundEngine {
       g.disconnect();
     };
     src.start(at, offset, duration);
+    return g.gain;
   }
 
   private panFromKey(keyDef: KeyDef | undefined, totalWidth: number): number {
@@ -525,7 +526,13 @@ class SoundEngine {
     if (buffer && slice) {
       impact = slice[2] / rate;
       const start = slice[0] + (this.decoderDelay.get(sw.baseSamplePack) ?? 0);
-      this.playBuffer(ctx, buffer, recording, (0.64 - warmth * 0.2) * (sw.dsp.dampening > 0.4 ? 0.6 : 1), now, rate, start, slice[1]);
+      const level = (0.64 - warmth * 0.2) * (sw.dsp.dampening > 0.4 ? 0.6 : 1);
+      const gain = this.playBuffer(ctx, buffer, recording, level, now, rate, start, slice[1]);
+      const tail = recordedTail(config);
+      if (tail < 1) {
+        gain.setValueAtTime(level, now + impact + 0.006);
+        gain.setTargetAtTime(level * tail, now + impact + 0.006, 0.009);
+      }
     }
 
     // 2. The board ringing underneath it, lined up with the recorded impact.

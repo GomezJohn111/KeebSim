@@ -122,7 +122,7 @@ export function InsidePanel() {
       </Section>
       <Section title="Sound layers">
         <div>
-          <Toggle label="Plate foam" detail="Fills the gap under the plate" checked={mods.plateFoam} onChange={(v) => setMods({ plateFoam: v })} />
+          <Toggle label="Plate foam" detail="Takes the ring off the plate" checked={mods.plateFoam} onChange={(v) => setMods({ plateFoam: v })} />
           <Toggle label="PE switch pad" detail="Adds a marbly pop" checked={mods.peSwitchPad} onChange={(v) => setMods({ peSwitchPad: v })} />
           <Toggle label="Force break pads" detail="Stops metal cases ringing" checked={mods.forceBreak} onChange={(v) => setMods({ forceBreak: v })} />
         </div>

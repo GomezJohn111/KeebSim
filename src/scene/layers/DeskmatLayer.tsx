@@ -25,7 +25,7 @@ export function DeskmatLayer({ config, totalWidth, totalDepth }: DeskmatLayerPro
 
   const texture = useMemo(() => {
     if (config.deskmat.material === 'wood-desk') {
-      return getWoodTexture(config.deskmat.color);
+      return getWoodTexture(config.deskmat.color, 4);
     }
     if (config.deskmat.material === 'cloth' || config.deskmat.material === 'felt') {
       return getFabricTexture(config.deskmat.color, config.deskmat.material);

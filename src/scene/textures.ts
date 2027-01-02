@@ -32,42 +32,97 @@ export function getBrushedMetalRoughnessMap(): THREE.CanvasTexture {
   return tex;
 }
 
-export function getWoodTexture(baseHex = '#6D4C37'): THREE.CanvasTexture {
-  const key = `wood_${baseHex}`;
+/** Value noise on a lattice that repeats every `px` by `py` cells, so the texture tiles without a seam. */
+function tileNoise(x: number, y: number, px: number, py: number): number {
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const fx = x - x0;
+  const fy = y - y0;
+  const at = (i: number, j: number) => {
+    const a = ((i % px) + px) % px;
+    const b = ((j % py) + py) % py;
+    let h = Math.imul(a, 374761393) + Math.imul(b, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  };
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const top = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * sx;
+  const low = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * sx;
+  return top + (low - top) * sy;
+}
+
+/** World units covered by one tile of wood. The extruded parts are UV-mapped in world units. */
+const WOOD_SPAN = 14;
+
+/**
+ * Flat-sawn grain running along u: wandering growth rings, broad lighter and darker figure,
+ * fine fibres and open pores. With `planks`, the tile is cut into that many boards.
+ */
+export function getWoodTexture(baseHex = '#6D4C37', planks = 0): THREE.CanvasTexture {
+  const key = `wood_${baseHex}_${planks}`;
   const cached = textureCache.get(key);
   if (cached) return cached;
 
-  const [c, ctx] = makeCanvas(512, 512);
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, 512, 512);
+  const S = 1024;
+  const [c, ctx] = makeCanvas(S, S);
+  const image = ctx.createImageData(S, S);
+  const base = [1, 3, 5].map((i) => parseInt(baseHex.slice(i, i + 2), 16));
+  // A desk is paler and quieter than a case, so it doesn't compete with the keyboard.
+  const depth = planks ? 0.36 : 0.85;
+  const dark = base.map((v) => v * (1 - 0.62 * depth));
+  const light = base.map((v, i) => Math.min(255, v * (1 + [0.5, 0.42, 0.3][i] * depth)));
 
-  for (let y = 0; y < 512; y += 2) {
-    const wave = Math.sin(y * 0.04) * 8 + Math.sin(y * 0.13) * 3;
-    ctx.strokeStyle =
-      y % 6 === 0
-        ? 'rgba(22, 12, 6, 0.16)'
-        : 'rgba(255, 226, 196, 0.06)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    for (let x = 0; x <= 512; x += 32) {
-      ctx.lineTo(x, y + Math.sin((x + wave) * 0.02) * 3.5);
+  for (let j = 0; j < S; j++) {
+    const v = j / S;
+    const board = planks ? Math.floor(v * planks) : 0;
+    // Each board was cut from a different part of the log.
+    const shift = board * 0.37;
+    const boardTone = planks ? ((board * 7) % 5) / 5 - 0.4 : 0;
+    const seam = planks ? Math.min((v * planks) % 1, 1 - ((v * planks) % 1)) * (S / planks) : 99;
+    for (let i = 0; i < S; i++) {
+      const u = (i / S + shift) % 1;
+      const warp =
+        (tileNoise(u * 4, v * 9, 4, 9) - 0.5) * 3.2 + (tileNoise(u * 13, v * 26, 13, 26) - 0.5) * 0.8;
+      const ring = v * 46 + warp;
+      const phase = ring - Math.floor(ring);
+      // Soft on one side and crisp on the other, like a year's growth.
+      const line = phase < 0.86 ? Math.pow(phase / 0.86, 4) : (1 - phase) / 0.14;
+      const strength = tileNoise(u * 3, ring * 0.5, 3, 23);
+      const figure =
+        (tileNoise(u * 2, v * 11 + warp * 0.35, 2, 11) - 0.5) * 1.1 +
+        (tileNoise(u * 7, v * 38 + warp * 0.8, 7, 38) - 0.5) * 0.6;
+      const fibre = tileNoise(u * 90, v * 512 + warp * 11, 90, 512) - 0.5;
+      // The shimmer that crosses the grain on an oiled board.
+      const curl = tileNoise(u * 48 + warp, v * 5, 48, 5) - 0.5;
+
+      let t = 0.56 + figure * 0.62 - line * strength * 0.62 + fibre * 0.22 + curl * 0.12 + boardTone * 0.3;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const from = t < 0.5 ? dark : base;
+      const to = t < 0.5 ? base : light;
+      const k = t < 0.5 ? t * 2 : t * 2 - 1;
+      const shade = seam < 1.6 ? 0.62 : 1;
+      const o = (j * S + i) * 4;
+      image.data[o] = (from[0] + (to[0] - from[0]) * k) * shade;
+      image.data[o + 1] = (from[1] + (to[1] - from[1]) * k) * shade;
+      image.data[o + 2] = (from[2] + (to[2] - from[2]) * k) * shade;
+      image.data[o + 3] = 255;
     }
-    ctx.stroke();
   }
+  ctx.putImageData(image, 0, 0);
 
-  for (let i = 0; i < 650; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.06)' : 'rgba(255,240,220,0.04)';
-    const rx = Math.random() * 512;
-    const ry = Math.random() * 512;
-    ctx.fillRect(rx, ry, 14 + Math.random() * 48, 1);
+  // Pores: short dark dashes that follow the grain.
+  ctx.fillStyle = `rgba(20, 10, 4, ${0.34 * depth})`;
+  for (let n = 0; n < 4200; n++) {
+    ctx.fillRect(tileNoise(n + 0.5, 1.5, 8192, 7) * S, tileNoise(n + 0.5, 4.5, 8192, 7) * S, 2 + (n % 6), 1);
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 1);
+  tex.repeat.set(1 / WOOD_SPAN, 1 / WOOD_SPAN);
+  tex.anisotropy = 8;
   textureCache.set(key, tex);
   return tex;
 }
