@@ -1,5 +1,5 @@
 import { getSwitchById } from '../data/catalog';
-import { AcousticProfile, KeyboardConfig } from '../types/keyboard';
+import { AcousticProfile, KeyboardConfig, SwitchSpec } from '../types/keyboard';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -43,13 +43,23 @@ function score(v: number, min: number): number {
   return Math.round(clamp(eased, min, 99));
 }
 
-export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile {
-  const sw = getSwitchById(config.switch.id);
+/** True when the switch plays a recording of itself, not one borrowed from a similar switch. */
+export function hasOwnRecording(sw: SwitchSpec): boolean {
+  return sw.baseSamplePack.startsWith('cc0-');
+}
 
-  let pitchMult = sw.dsp.pitch;
-  let lowDb = sw.dsp.lowDb;
-  let midDb = sw.dsp.midDb;
-  let highDb = sw.dsp.highDb;
+/**
+ * How a build sounds. `overOwnRecording` leaves out what imitates the switch itself, for shaping a
+ * recording that already is that switch.
+ */
+export function computeAcousticProfile(config: KeyboardConfig, { overOwnRecording = false } = {}): AcousticProfile {
+  const sw = getSwitchById(config.switch.id);
+  const own = overOwnRecording ? { pitch: 1, lowDb: 0, midDb: 0, highDb: 0 } : sw.dsp;
+
+  let pitchMult = own.pitch;
+  let lowDb = own.lowDb;
+  let midDb = own.midDb;
+  let highDb = own.highDb;
   let lowpassHz = 14500;
   let pingGain = 0.04;
   let pingFreq = 680;
@@ -445,7 +455,7 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
 
   // Silent switches override harsh treble
   if (sw.dsp.dampening > 0.4) {
-    lowpassHz = Math.min(lowpassHz, 4200);
+    if (!overOwnRecording) lowpassHz = Math.min(lowpassHz, 4200);
     cavityWet *= 0.45;
     pingGain *= 0.25;
     insights.unshift('Silicone stem dampeners hush bottom-out for office-quiet typing');

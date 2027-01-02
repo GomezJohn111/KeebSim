@@ -106,7 +106,7 @@ export interface ToneBand {
   db: number;
 }
 
-export function getToneBands(config: KeyboardConfig): ToneBand[] {
+export function getToneBands(config: KeyboardConfig, { overOwnRecording = false } = {}): ToneBand[] {
   const voice = getSwitchVoice(getSwitchById(config.switch.id));
   const plate = PLATE[config.plate];
   const cap = CAP_MATERIAL[config.keycaps.material];
@@ -125,8 +125,13 @@ export function getToneBands(config: KeyboardConfig): ToneBand[] {
     { hz: 520, q: 1.1, db: -4 * pop },
     // Plate foam takes the hollow ring from between the plate and the circuit board.
     { hz: 2600, q: 1, db: config.mods.plateFoam ? -4 : 0 },
-    { hz: voice.cushionHz || voice.bottomHz, q: 1.5, db: voice.cushionHz ? 7 : 7 * crisp },
-    { hz: voice.topHz * 1.9, q: 1.2, db: voice.cushionHz ? -6 : 5 * crisp },
+    // The switch's own ring. A recording of this very switch already has it.
+    ...(overOwnRecording
+      ? []
+      : [
+          { hz: voice.cushionHz || voice.bottomHz, q: 1.5, db: voice.cushionHz ? 7 : 7 * crisp },
+          { hz: voice.topHz * 1.9, q: 1.2, db: voice.cushionHz ? -6 : 5 * crisp },
+        ]),
     { hz: plate.hz * (plate.hz < 600 ? 1 : 1.3), q: 1.3, db: config.mods.plateFoam ? 0 : 5 },
     { hz: (cap.hz * 1.4) / Math.pow(height, 0.8), q: 1.3, db: { pbt: -2.5, abs: 3, pc: 4.5, ceramic: 6, pudding: 0.5, pom: -4.5, wood: -3.5, metal: 7, jelly: -1.5, frosted: 3, marble: 2 }[config.keycaps.material] },
     // The hollow under the cap: taller caps hold more air and speak lower.

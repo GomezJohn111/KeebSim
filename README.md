@@ -70,6 +70,12 @@ Rebuild the recordings from Mechvibes (needs `ffmpeg`):
 npm run audio:build
 ```
 
+Rebuild the public-domain recordings from Freesound (also needs `ffmpeg`):
+
+```bash
+npm run audio:build:cc0
+```
+
 ## Credits
 
-Switch recordings are from [Mechvibes](https://mechvibes.com), © Hai Nguyen, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [`public/audio/CREDITS.md`](./public/audio/CREDITS.md). Type is Instrument Sans and National Park, both under the SIL Open Font License.
+Switch recordings are from [Mechvibes](https://mechvibes.com), © Hai Nguyen, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and from public-domain (CC0) uploads on [Freesound](https://freesound.org). See [`public/audio/CREDITS.md`](./public/audio/CREDITS.md). Type is Instrument Sans and National Park, both under the SIL Open Font License.
