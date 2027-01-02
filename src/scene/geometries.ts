@@ -33,9 +33,11 @@ export const KEYCAP_SPECS: Record<KeycapProfile, KeycapSpec> = {
   sa: { h: 0.68, taper: 0.66, tilt: [-0.13, -0.06, 0, 0.1, 0.03], bonus: [0.14, 0.07, 0, 0.03, 0.05], dish: 0.075, spherical: true, cornerTop: 0.16, edge: 0.04, belly: 0.035 },
   mt3: { h: 0.62, taper: 0.72, tilt: [-0.19, -0.08, 0.01, 0.13, 0.05], bonus: [0.13, 0.06, 0, 0.03, 0.05], dish: 0.1, spherical: true, cornerTop: 0.11, edge: 0.016, belly: 0.012 },
   kat: { h: 0.58, taper: 0.68, tilt: [-0.12, -0.05, 0, 0.09, 0.04], bonus: [0.12, 0.05, 0, 0.02, 0.04], dish: 0.06, spherical: true, cornerTop: 0.2, edge: 0.055, belly: 0.03 },
+  moa: { h: 0.49, taper: 0.72, tilt: FLAT, bonus: FLAT, dish: 0.07, spherical: true, cornerTop: 0.23, edge: 0.055, belly: 0.034 },
   dsa: { h: 0.388, taper: 0.68, tilt: FLAT, bonus: FLAT, dish: 0.05, spherical: true, cornerTop: 0.13, edge: 0.026, belly: 0.01 },
   xda: { h: 0.45, taper: 0.8, tilt: FLAT, bonus: FLAT, dish: 0.036, spherical: true, cornerTop: 0.17, edge: 0.03, belly: 0.014 },
   'low-profile': { h: 0.23, taper: 0.85, tilt: FLAT, bonus: FLAT, dish: 0.024, spherical: true, cornerTop: 0.13, edge: 0.024, belly: 0.004 },
+  ldsa: { h: 0.2, taper: 0.8, tilt: FLAT, bonus: FLAT, dish: 0.044, spherical: true, cornerTop: 0.16, edge: 0.022, belly: 0.004 },
   // 17.5 x 16.5 mm, so the gaps between rows are wider than between columns.
   mbk: { h: 0.222, taper: 0.84, tilt: FLAT, bonus: FLAT, dish: 0.034, spherical: false, cornerTop: 0.1, edge: 0.016, belly: 0.002, gap: [0.085, 0.135] },
 };

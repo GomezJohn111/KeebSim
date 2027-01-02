@@ -98,15 +98,45 @@ export type SwitchId =
   | 'choc-navy'
   | 'choc-jade'
   | 'gateron-lp-blue'
-  | 'gateron-lp-brown';
+  | 'gateron-lp-brown'
+  | 'gateron-red'
+  | 'gateron-black'
+  | 'gateron-white'
+  | 'gateron-silver'
+  | 'akko-jelly-pink'
+  | 'akko-matcha-green'
+  | 'akko-silver'
+  | 'akko-speed-silver'
+  | 'silk-yellow'
+  | 'silk-red'
+  | 'tealios-v2'
+  | 'boba-lt'
+  | 'kailh-speed-silver'
+  | 'ttc-flame-red'
+  | 'akko-jelly-blue'
+  | 'akko-jelly-purple'
+  | 'halo-true'
+  | 'kailh-pro-purple'
+  | 'kailh-speed-bronze'
+  | 'kailh-speed-gold'
+  | 'mx-white'
+  | 'box-silent-pink'
+  | 'box-silent-brown'
+  | 'sakurios'
+  | 'ttc-bluish-white'
+  | 'choc2-red'
+  | 'choc2-brown'
+  | 'choc2-blue'
+  | 'mx-lp-red'
+  | 'mx-lp-speed';
 
 export type StabilizerMod = 'stock' | 'lubed' | 'holee';
 
-export type KeycapProfile = 'cherry' | 'oem' | 'osa' | 'asa' | 'mda' | 'sa' | 'mt3' | 'kat' | 'dsa' | 'xda' | 'low-profile' | 'mbk';
-export type KeycapMaterial = 'pbt' | 'abs' | 'pc' | 'ceramic' | 'pudding' | 'pom' | 'wood' | 'metal';
-export type LegendStyle = 'standard' | 'centered' | 'front' | 'minimal' | 'blank';
+export type KeycapProfile = 'cherry' | 'oem' | 'osa' | 'asa' | 'mda' | 'sa' | 'mt3' | 'kat' | 'moa' | 'dsa' | 'xda' | 'low-profile' | 'ldsa' | 'mbk';
+export type KeycapMaterial = 'pbt' | 'abs' | 'pc' | 'ceramic' | 'pudding' | 'pom' | 'wood' | 'metal' | 'jelly' | 'frosted' | 'marble';
+export type LegendStyle = 'standard' | 'centered' | 'front' | 'large' | 'minimal' | 'blank';
 export type OsLegendMode = 'mac' | 'win';
-export type ArtisanId = 'none' | 'resin-koi' | 'brass-paw' | 'titanium-geo' | 'obsidian-peak' | 'sakura' | 'ringed-planet';
+export type ArtisanId = 'none' | 'resin-koi' | 'brass-paw' | 'titanium-geo' | 'obsidian-peak' | 'sakura' | 'ringed-planet' | 'jellyfish' | 'mushroom' | 'volcano' | 'moon';
 
 export type DeskmatMaterial = 'none' | 'wood-desk' | 'cloth' | 'felt' | 'glass';
 

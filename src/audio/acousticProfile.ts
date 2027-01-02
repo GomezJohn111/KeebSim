@@ -306,6 +306,15 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       highDb -= 1.4;
       cavityWet += 0.04;
       break;
+    case 'moa':
+      pitchMult *= 0.98;
+      lowDb += 1.4;
+      highDb -= 0.8;
+      break;
+    case 'ldsa':
+      pitchMult *= 1.03;
+      lowDb -= 0.8;
+      break;
     case 'dsa':
       pitchMult *= 1.05;
       highDb += 0.8;
@@ -363,6 +372,20 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
     case 'pudding':
       pitchMult *= 0.98;
       midDb += 1.0;
+      break;
+    case 'jelly':
+      pitchMult *= 0.94;
+      highDb -= 1.4;
+      break;
+    case 'frosted':
+      pitchMult *= 1.04;
+      highDb += 1.6;
+      break;
+    case 'marble':
+      pitchMult *= 0.96;
+      highDb += 2.0;
+      lowDb += 2.0;
+      insights.push('Stone keycaps land heavy with a sharp edge');
       break;
     case 'pom':
       pitchMult *= 0.93;

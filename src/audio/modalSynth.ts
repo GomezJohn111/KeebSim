@@ -63,6 +63,8 @@ const CAP_HEIGHT: Record<KeyboardConfig['keycaps']['profile'], number> = {
   dsa: 0.84,
   xda: 0.96,
   'low-profile': 0.62,
+  moa: 0.9,
+  ldsa: 0.57,
   mbk: 0.52,
 };
 
@@ -76,6 +78,9 @@ const CAP_MATERIAL: Record<KeyboardConfig['keycaps']['material'], PlateAcoustics
   pom: { hz: 1750, t60: 0.014, gain: 0.4, mass: 1.1, contact: 1.3 },
   wood: { hz: 1380, t60: 0.024, gain: 0.54, mass: 1.2, contact: 1.18 },
   metal: { hz: 3500, t60: 0.14, gain: 0.46, mass: 2.4, contact: 0.52 },
+  jelly: { hz: 1950, t60: 0.017, gain: 0.43, mass: 1, contact: 1.24 },
+  frosted: { hz: 2950, t60: 0.028, gain: 0.48, mass: 0.94, contact: 0.9 },
+  marble: { hz: 2500, t60: 0.048, gain: 0.56, mass: 2, contact: 0.68 },
 };
 
 /** Thick-walled shapes ring lower than their height suggests; thin or wide ones higher. */
@@ -83,6 +88,8 @@ const CAP_WALL: Partial<Record<KeyboardConfig['keycaps']['profile'], number>> = 
   osa: 0.86,
   asa: 0.84,
   mda: 1.18,
+  moa: 0.8,
+  ldsa: 1.2,
 };
 
 /** Where a build's parts colour the recorded keystroke, so the recording follows the parts as well. */
@@ -103,7 +110,7 @@ export function getToneBands(config: KeyboardConfig): ToneBand[] {
     { hz: voice.cushionHz || voice.bottomHz, q: 1.5, db: voice.cushionHz ? 7 : 7 * crisp },
     { hz: voice.topHz * 1.9, q: 1.2, db: voice.cushionHz ? -6 : 5 * crisp },
     { hz: plate.hz * (plate.hz < 600 ? 1 : 1.3), q: 1.3, db: config.mods.plateFoam ? 3 : 5 },
-    { hz: (cap.hz * 1.4) / Math.pow(height, 0.8), q: 1.3, db: { pbt: -2.5, abs: 3, pc: 4.5, ceramic: 6, pudding: 0.5, pom: -4.5, wood: -3.5, metal: 7 }[config.keycaps.material] },
+    { hz: (cap.hz * 1.4) / Math.pow(height, 0.8), q: 1.3, db: { pbt: -2.5, abs: 3, pc: 4.5, ceramic: 6, pudding: 0.5, pom: -4.5, wood: -3.5, metal: 7, jelly: -1.5, frosted: 3, marble: 2 }[config.keycaps.material] },
     // The hollow under the cap: taller caps hold more air and speak lower.
     { hz: 620 / height, q: 1.2, db: 5 * (height - 0.72) },
   ];

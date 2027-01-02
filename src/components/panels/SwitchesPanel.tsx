@@ -85,8 +85,10 @@ function Hero() {
 export function SwitchesPanel() {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<'All' | SwitchType>('All');
+  const [maker, setMaker] = useState('');
   const selectedId = useKeyboardStore((s) => s.config.switch.id);
   const formFactor = useKeyboardStore((s) => s.config.formFactor);
+  const makers = useMemo(() => [...new Set(SWITCHES.filter((s) => s.formFactor === formFactor).map((s) => s.brand))].sort((a, b) => a.localeCompare(b)), [formFactor]);
   const setSwitchId = useKeyboardStore((s) => s.setSwitchId);
   const setFormFactor = useKeyboardStore((s) => s.setFormFactor);
 
@@ -96,9 +98,10 @@ export function SwitchesPanel() {
       (s) =>
         s.formFactor === formFactor &&
         (kind === 'All' || s.type === kind) &&
+        (!maker || s.brand === maker) &&
         (!q || `${s.name} ${s.brand} ${s.soundTag} ${s.materials}`.toLowerCase().includes(q))
     );
-  }, [formFactor, kind, query]);
+  }, [formFactor, kind, maker, query]);
 
   // [ and ] step through whatever the list is showing
   useEffect(() => {
@@ -125,6 +128,7 @@ export function SwitchesPanel() {
             setFormFactor(f);
             setKind('All');
             setQuery('');
+            setMaker('');
           }}
         />
         <div className="flex items-center gap-2 border-b border-line pb-2 focus-within:border-ink">
@@ -134,9 +138,22 @@ export function SwitchesPanel() {
             aria-label="Search switches"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name, maker or sound"
-            className="w-full bg-transparent text-[13px] outline-none placeholder:text-subtle"
+            placeholder="Search switches"
+            className="w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:text-subtle"
           />
+          <select
+            aria-label="Switch maker"
+            value={maker}
+            onChange={(e) => setMaker(e.target.value)}
+            className="max-w-[40%] shrink-0 cursor-pointer bg-transparent text-right text-[12px] text-muted outline-none hover:text-ink"
+          >
+            <option value="">All makers</option>
+            {makers.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
         </div>
         <div role="group" aria-label="Switch feel" className="flex justify-between">
           {KINDS.map((k) => (
@@ -160,6 +177,7 @@ export function SwitchesPanel() {
               onClick={() => {
                 setQuery('');
                 setKind('All');
+                setMaker('');
               }}
             >
               Show all switches

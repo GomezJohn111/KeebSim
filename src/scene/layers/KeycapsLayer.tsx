@@ -49,6 +49,17 @@ const CAP_FINISH: Record<KeyboardConfig['keycaps']['material'], THREE.MeshPhysic
   pom: { roughness: 0.42, clearcoat: 0.15, clearcoatRoughness: 0.5, specularIntensity: 0.75 },
   wood: { roughness: 0.52, clearcoat: 0.25, clearcoatRoughness: 0.35, specularIntensity: 0.6 },
   metal: { roughness: 0.3, metalness: 0.78, clearcoat: 0.3, clearcoatRoughness: 0.25, specularIntensity: 1 },
+  jelly: { roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.76, specularIntensity: 1 },
+  frosted: { roughness: 0.58, clearcoat: 0.2, clearcoatRoughness: 0.6, transparent: true, opacity: 0.7, specularIntensity: 0.7 },
+  marble: { roughness: 0.14, clearcoat: 0.8, clearcoatRoughness: 0.08, specularIntensity: 1 },
+};
+
+/** Caps you can see into draw after the plate, which can be see-through too. */
+const SEE_THROUGH: Partial<Record<KeyboardConfig['keycaps']['material'], true>> = {
+  pc: true,
+  pudding: true,
+  jelly: true,
+  frosted: true,
 };
 
 /** A thin sheet laid on the front wall of a cap, carrying a side-printed legend. */
@@ -118,7 +129,7 @@ function SingleKeycap({
       legendColor,
       keyDef.width,
       bodyGeom.userData.topAspect as number,
-      config.keycaps.material === 'wood'
+      config.keycaps.material === 'wood' || config.keycaps.material === 'marble' ? config.keycaps.material : null
     );
   }, [
     isArtisan,
@@ -213,8 +224,7 @@ function SingleKeycap({
           </group>
         ) : (
           <>
-            {/* Clear caps draw after the plate, which can be see-through too */}
-            <mesh key={config.keycaps.material} geometry={bodyGeom} castShadow receiveShadow renderOrder={isPudding || config.keycaps.material === 'pc' ? 2 : 0}>
+            <mesh key={config.keycaps.material} geometry={bodyGeom} castShadow receiveShadow renderOrder={SEE_THROUGH[config.keycaps.material] ? 2 : 0}>
               {isPudding && (
                 <meshPhysicalMaterial attach="material-0" color={puddingWall} transparent opacity={0.6} roughness={0.22} clearcoat={0.7} clearcoatRoughness={0.15} />
               )}

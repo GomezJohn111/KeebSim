@@ -281,6 +281,28 @@ function drawGrain(ctx: CanvasRenderingContext2D, w: number, h: number, code: st
   }
 }
 
+/** Branching pale and dark veins for stone caps. Seeded by the key. */
+function drawVeins(ctx: CanvasRenderingContext2D, w: number, h: number, code: string) {
+  let seed = 11;
+  for (let i = 0; i < code.length; i++) seed = (seed * 37 + code.charCodeAt(i)) % 9973;
+  const rand = () => (seed = (seed * 137 + 187) % 9973) / 9973;
+  for (let v = 0; v < 5; v++) {
+    ctx.strokeStyle = v % 2 ? 'rgba(24,24,32,0.5)' : 'rgba(255,255,255,0.62)';
+    ctx.lineWidth = 1.2 + rand() * (v % 2 ? 2.4 : 5);
+    let x = 10 + rand() * (w - 20);
+    let y = 10;
+    const drift = (rand() - 0.5) * 22;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    while (y < h - 20) {
+      x = Math.min(w - 10, Math.max(10, x + drift + (rand() - 0.5) * 30));
+      y += 8 + rand() * 16;
+      ctx.lineTo(x, Math.min(y, h - 10));
+    }
+    ctx.stroke();
+  }
+}
+
 /** Legend printed on the front wall of a cap, on a clear ground. */
 export function getFrontLegendTexture(
   code: string,
@@ -326,10 +348,10 @@ export function getKeycapLegendTexture(
   legendHex: string,
   widthU: number,
   topAspect: number,
-  wood = false
+  pattern: 'wood' | 'marble' | null = null
 ): THREE.CanvasTexture {
   const displayLabel = mapDisplayLabel(code, label, osLegends, legendStyle);
-  const key = `kc_${code}_${displayLabel}_${subLabel ?? ''}_${legendStyle}_${osLegends}_${capHex}_${legendHex}_${widthU}_${topAspect.toFixed(2)}_${wood}`;
+  const key = `kc_${code}_${displayLabel}_${subLabel ?? ''}_${legendStyle}_${osLegends}_${capHex}_${legendHex}_${widthU}_${topAspect.toFixed(2)}_${pattern}`;
   const cached = textureCache.get(key);
   if (cached) return cached;
 
@@ -342,7 +364,8 @@ export function getKeycapLegendTexture(
   ctx.fillStyle = capHex;
   ctx.fillRect(0, 0, cw, ch);
 
-  if (wood) drawGrain(ctx, cw, ch, code);
+  if (pattern === 'wood') drawGrain(ctx, cw, ch, code);
+  if (pattern === 'marble') drawVeins(ctx, cw, ch, code);
 
   if (legendStyle !== 'blank' && legendStyle !== 'front' && displayLabel) {
     ctx.fillStyle = legendHex;
@@ -362,6 +385,12 @@ export function getKeycapLegendTexture(
     } else if (isIcon) {
       ctx.textAlign = 'center';
       draw(displayLabel, 0.36, cw / 2, 0.52, 500, SYMBOL_FONT);
+    } else if (legendStyle === 'large') {
+      ctx.textAlign = 'center';
+      const text = /^[A-Z]{3,}$/.test(displayLabel) ? displayLabel[0] + displayLabel.slice(1).toLowerCase() : displayLabel;
+      const size = text.length === 1 ? 0.62 : 0.36;
+      ctx.font = `600 ${Math.round(ch * size)}px ${LEGEND_FONT}`;
+      draw(text, size * Math.min(1, (cw * 0.82) / ctx.measureText(text).width), cw / 2, 0.53, 600);
     } else if (legendStyle === 'centered') {
       ctx.textAlign = 'center';
       if (subLabel) {

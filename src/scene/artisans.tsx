@@ -651,6 +651,245 @@ function BrassPaw() {
   );
 }
 
+// ── Jellyfish ───────────────────────────────────────────────────────────────
+
+function Jellyfish({ at, scale, color }: { at: Vec3; scale: number; color: string }) {
+  const arms = useMemo(
+    () =>
+      once('arms', () => {
+        const rand = seededRandom(31);
+        return mergeGeometries(
+          Array.from({ length: 11 }, (_, i) => {
+            const a = (i / 11) * Math.PI * 2;
+            const r = i % 3 === 0 ? 0.03 : 0.09;
+            const pts = [0, 1, 2, 3, 4].map(
+              (k) => new THREE.Vector3(Math.cos(a) * r * (1 - k * 0.12) + Math.sin(k * 2.1 + i) * 0.018, -k * (0.035 + rand() * 0.008), Math.sin(a) * r * (1 - k * 0.12) + Math.cos(k * 1.7 + i) * 0.018)
+            );
+            return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, i % 3 === 0 ? 0.008 : 0.0032, 6, false);
+          })
+        );
+      }),
+    []
+  );
+  return (
+    <group position={at} scale={scale}>
+      <mesh>
+        <sphereGeometry args={[0.12, 36, 18, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
+        <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={0.35} transparent opacity={0.72} roughness={0.15} clearcoat={1} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, 0.012, 0]} scale={[1, 0.6, 1]}>
+        <sphereGeometry args={[0.055, 20, 14]} />
+        <meshStandardMaterial color="#FFF1F7" emissive="#F7B6D8" emissiveIntensity={0.5} />
+      </mesh>
+      <mesh geometry={arms}>
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.4} transparent opacity={0.85} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Small spheres scattered through the pour: bubbles, dots or pebbles. */
+function scatter(key: string, seed: number, count: number, size: [number, number], y: [number, number], spread = 0.6, squash = 1) {
+  return once(key, () => {
+    const rand = seededRandom(seed);
+    return mergeGeometries(
+      Array.from({ length: count }, () => {
+        const r = size[0] + Math.pow(rand(), 2) * (size[1] - size[0]);
+        return new THREE.SphereGeometry(r, 8, 6).scale(1, squash, 1).translate((rand() - 0.5) * spread, y[0] + rand() * (y[1] - y[0]), (rand() - 0.5) * spread - 0.02);
+      })
+    );
+  });
+}
+
+function JellyfishTank() {
+  return (
+    <>
+      <Base height={0.18} color="#101B45" roughness={0.35} />
+      <mesh geometry={scatter('bubbles', 17, 46, [0.004, 0.016], [0.2, 0.5], 0.56)}>
+        <meshStandardMaterial color="#DDF4FF" transparent opacity={0.7} roughness={0.05} />
+      </mesh>
+      <Jellyfish at={[-0.01, 0.4, 0.04]} scale={1.08} color="#F58FC4" />
+      <Jellyfish at={[0.18, 0.34, -0.17]} scale={0.6} color="#8FD8FF" />
+      <ClearResin tint="#6F8BE8" />
+    </>
+  );
+}
+
+// ── Toadstools ──────────────────────────────────────────────────────────────
+
+function Toadstool({ at, scale, lean }: { at: Vec3; scale: number; lean: number }) {
+  const dots: Array<[number, number]> = [[0, 0], [0.75, 0.4], [0.7, 2.1], [0.85, 3.6], [0.65, 5.1], [1.15, 1.2], [1.2, 4.4]];
+  return (
+    <group position={at} rotation={[lean, 0, lean * 0.6]} scale={scale}>
+      <mesh position={[0, 0.07, 0]} castShadow>
+        <cylinderGeometry args={[0.026, 0.044, 0.15, 16]} />
+        <meshStandardMaterial color="#F2E9D6" roughness={0.75} />
+      </mesh>
+      <group position={[0, 0.13, 0]} scale={[1, 0.72, 1]}>
+        <mesh castShadow>
+          <sphereGeometry args={[0.11, 30, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshPhysicalMaterial color="#C4302B" roughness={0.3} clearcoat={0.8} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.11, 30]} />
+          <meshStandardMaterial color="#E8D8BC" roughness={0.9} side={THREE.DoubleSide} />
+        </mesh>
+        {dots.map(([polar, turn], i) => (
+          <mesh key={i} position={[Math.sin(polar) * Math.cos(turn) * 0.11, Math.cos(polar) * 0.11, Math.sin(polar) * Math.sin(turn) * 0.11]}>
+            <sphereGeometry args={[i % 2 ? 0.012 : 0.017, 10, 8]} />
+            <meshStandardMaterial color="#FBF7EC" roughness={0.6} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+function Toadstools() {
+  return (
+    <>
+      <Base height={0.19} color="#4A3423" roughness={0.9} />
+      <mesh geometry={scatter('moss', 41, 190, [0.016, 0.044], [0.188, 0.2], 0.66, 0.42)}>
+        <meshStandardMaterial color="#5C8A3E" roughness={1} flatShading />
+      </mesh>
+      <mesh geometry={scatter('buds', 43, 22, [0.005, 0.01], [0.215, 0.245])}>
+        <meshStandardMaterial color="#F4E27A" roughness={0.6} />
+      </mesh>
+      <Toadstool at={[-0.07, 0.21, 0.02]} scale={1.2} lean={0.06} />
+      <Toadstool at={[0.16, 0.21, -0.1]} scale={0.84} lean={-0.14} />
+      <Toadstool at={[0.14, 0.21, 0.17]} scale={0.52} lean={0.18} />
+      <ClearResin tint="#EAF6E4" />
+    </>
+  );
+}
+
+// ── Volcano ─────────────────────────────────────────────────────────────────
+
+/** Height of the cone above the cap face, with a crater cut into the summit. */
+function cone(x: number, z: number): number {
+  const d = Math.hypot(x, z) / FACE;
+  const gully = Math.sin(Math.atan2(z, x) * 9 + d * 7) * 0.014 + Math.sin(x * 70 + z * 31) * 0.006;
+  const slope = 0.36 * Math.pow(Math.max(0, 1 - d), 1.05);
+  return d < 0.24 ? 0.27 - (0.24 - d) * 0.4 : slope + gully * Math.min(1, slope * 12);
+}
+
+function Volcano() {
+  const land = useMemo(
+    () =>
+      once('volcano', () => {
+        const surface = getKeycapBodyGeometry('oem', 1, 1, 1).userData.surface as (x: number, z: number) => number;
+        const N = 64;
+        const plane = new THREE.PlaneGeometry(FACE * 2.02, FACE * 2.02, N, N).rotateX(-Math.PI / 2).toNonIndexed();
+        const p = plane.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i);
+          const z = p.getZ(i);
+          const edge = THREE.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(z)), FACE * 0.84, FACE);
+          p.setY(i, surface(x, z - 0.028) - 0.004 + (cone(x, z) + 0.012) * (1 - edge));
+          p.setZ(i, z - 0.028);
+        }
+        plane.computeVertexNormals();
+        const rock = ['#2B2628', '#3A3234', '#211E21'].map((c) => new THREE.Color(c));
+        const flows = [0.5, 2.3, 4.1];
+        return paint(plane, (_x, _y, _z, i) => {
+          const f = Math.floor(i / 3) * 3;
+          const x = (p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3;
+          const z = (p.getZ(f) + p.getZ(f + 1) + p.getZ(f + 2)) / 3 + 0.028;
+          const d = Math.hypot(x, z) / FACE;
+          const a = Math.atan2(z, x);
+          // Three streams run down from the rim, thinning as they go
+          const stream = flows.some((at, k) => Math.abs(Math.atan2(Math.sin(a - at - Math.sin(d * 11 + k) * 0.18), Math.cos(a - at))) * d < 0.085 * (1 - d * 0.7) && d < 0.9 - k * 0.14);
+          if (d < 0.25) return new THREE.Color(d < 0.14 ? '#FFC23D' : '#F2661F');
+          if (stream) return new THREE.Color(d < 0.5 ? '#F2661F' : '#C7341B');
+          // Broad patches of old flow, rather than a speckle
+          const patch = Math.sin(a * 7 + d * 9) + Math.sin(x * 47 - z * 39) * 0.7;
+          return rock[patch > 0.6 ? 1 : patch < -0.6 ? 2 : 0];
+        });
+      }),
+    []
+  );
+  return (
+    <>
+      <mesh castShadow receiveShadow geometry={getKeycapBodyGeometry('oem', 1, 1, 1)}>
+        <meshStandardMaterial color="#2A2527" roughness={0.85} />
+      </mesh>
+      <mesh geometry={land} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.75} flatShading />
+      </mesh>
+      <mesh geometry={scatter('embers', 53, 14, [0.004, 0.012], [TOP + 0.24, TOP + 0.38], 0.14)}>
+        <meshBasicMaterial color="#FF8A2A" />
+      </mesh>
+      <pointLight position={[0, TOP + 0.3, 0]} color="#FF6A1F" intensity={0.25} distance={0.8} />
+    </>
+  );
+}
+
+// ── Moonscape ───────────────────────────────────────────────────────────────
+
+function Moon() {
+  const { moon, stars } = useMemo(
+    () => ({
+      moon: once('moon', () => {
+        const rand = seededRandom(61);
+        const craters = Array.from({ length: 26 }, () => ({
+          at: new THREE.Vector3(rand() - 0.5, rand() - 0.35, rand() - 0.35).normalize(),
+          r: 0.1 + Math.pow(rand(), 2) * 0.34,
+        }));
+        const g = new THREE.SphereGeometry(0.23, 72, 54);
+        const p = g.attributes.position;
+        const v = new THREE.Vector3();
+        const shade: number[] = [];
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i).normalize();
+          let lift = Math.sin(v.x * 23 + v.y * 17) * Math.sin(v.z * 29) * 0.004;
+          let tone = 0;
+          for (const c of craters) {
+            const t = v.distanceTo(c.at) / c.r;
+            if (t < 1) {
+              lift -= (1 - t * t) * 0.018 * c.r * 4;
+              tone -= 0.35 + (1 - t) * 0.65;
+            } else if (t < 1.3) {
+              lift += Math.sin(((t - 1) / 0.3) * Math.PI) * 0.007;
+              tone += 0.22;
+            }
+          }
+          shade.push(tone + Math.max(0, Math.sin(v.x * 4 + v.z * 3)) * -0.18);
+          v.multiplyScalar(0.23 + lift);
+          p.setXYZ(i, v.x, v.y, v.z);
+        }
+        g.computeVertexNormals();
+        const grey = new THREE.Color('#B9B8B4');
+        return paint(g, (_x, _y, _z, i) => grey.clone().multiplyScalar(THREE.MathUtils.clamp(0.86 + shade[i] * 0.7, 0.3, 1.15)));
+      }),
+      stars: once('moonstars', () => {
+        const surface = getKeycapBodyGeometry('oem', 1, 1, 1).userData.surface as (x: number, z: number) => number;
+        const rand = seededRandom(67);
+        return mergeGeometries(
+          Array.from({ length: 60 }, () => {
+            const x = (rand() - 0.5) * 0.58;
+            const z = (rand() - 0.5) * 0.58 - 0.028;
+            return new THREE.SphereGeometry(0.002 + Math.pow(rand(), 4) * 0.007, 6, 5).translate(x, surface(x, z) + 0.001, z);
+          })
+        );
+      }),
+    }),
+    []
+  );
+  return (
+    <>
+      <mesh castShadow receiveShadow geometry={getKeycapBodyGeometry('oem', 1, 1, 1)}>
+        <meshPhysicalMaterial color="#121528" roughness={0.3} clearcoat={1} clearcoatRoughness={0.08} />
+      </mesh>
+      <mesh geometry={stars}>
+        <meshBasicMaterial color="#F6F3E4" />
+      </mesh>
+      <mesh geometry={moon} position={[0, TOP + 0.03, -0.02]} castShadow>
+        <meshStandardMaterial vertexColors roughness={0.92} />
+      </mesh>
+    </>
+  );
+}
+
 const CAPS: Record<Exclude<ArtisanId, 'none'>, () => JSX.Element> = {
   'resin-koi': KoiPond,
   sakura: Sakura,
@@ -658,6 +897,10 @@ const CAPS: Record<Exclude<ArtisanId, 'none'>, () => JSX.Element> = {
   'obsidian-peak': SnowyPeak,
   'titanium-geo': TitaniumGem,
   'brass-paw': BrassPaw,
+  jellyfish: JellyfishTank,
+  mushroom: Toadstools,
+  volcano: Volcano,
+  moon: Moon,
 };
 
 export function ArtisanCap({ id }: { id: ArtisanId }) {

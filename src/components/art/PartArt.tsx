@@ -6,7 +6,7 @@ import {
   CaseFoamType,
   CaseMaterial,
   DeskmatMaterial,
-  KeycapMaterial, KeycapProfile,
+  KeycapMaterial, LegendStyle, KeycapProfile,
   LayoutId,
   PlateMaterial,
   StabilizerMod,
@@ -235,6 +235,18 @@ const ARTISAN_BODY: Record<ArtisanId, string | null> = {
   'obsidian-peak': '#31353E',
   'titanium-geo': '#8E98A6',
   'brass-paw': '#C79F4E',
+  jellyfish: '#3B4E9E',
+  mushroom: '#CFE2C4',
+  volcano: '#332D30',
+  moon: '#1C2040',
+};
+
+/** What fills the bottom of each clear-resin cap. */
+const RESIN_BASE: Partial<Record<ArtisanId, string>> = {
+  'resin-koi': '#235A61',
+  sakura: '#EBA9BA',
+  jellyfish: '#101B45',
+  mushroom: '#4A3423',
 };
 
 /** A ring of points in space, for cut stones. */
@@ -275,7 +287,7 @@ export function ArtisanArt({ id, color, legend, size }: { id: ArtisanId; color: 
   const body = ARTISAN_BODY[id] ?? color;
   const clip = useId();
   const TOP = 8;
-  const resin = id === 'resin-koi' || id === 'sakura';
+  const resin = id in RESIN_BASE;
   const metal = id === 'brass-paw';
   const face = toPath(ring(13.4, 13.8, 2, TOP));
   return (
@@ -289,7 +301,7 @@ export function ArtisanArt({ id, color, legend, size }: { id: ArtisanId; color: 
       ) : resin ? (
         <>
           {/* An opaque pour at the bottom, then the clear one */}
-          <Block w={18} d={18} w1={16.4} d1={16.5} y0={0} y1={2.8} r={2} color={id === 'sakura' ? '#EBA9BA' : '#235A61'} shine={0.2} />
+          <Block w={18} d={18} w1={16.4} d1={16.5} y0={0} y1={2.8} r={2} color={RESIN_BASE[id]!} shine={0.2} />
           <Block w={16.4} d={16.5} w1={13.4} d1={13.8} y0={2.8} y1={TOP} r={2} color={body} opacity={0.78} shine={1} />
         </>
       ) : (
@@ -378,7 +390,102 @@ export function ArtisanArt({ id, color, legend, size }: { id: ArtisanId; color: 
         })}
       {id === 'ringed-planet' && <PlanetArt y={TOP} />}
       {id === 'obsidian-peak' && <PeakArt y={TOP} />}
+      {id === 'jellyfish' && <JellyfishArt y={TOP} />}
+      {id === 'mushroom' && <ToadstoolArt y={TOP} />}
+      {id === 'volcano' && <VolcanoArt y={TOP} />}
+      {id === 'moon' && <MoonArt y={TOP} />}
     </Art>
+  );
+}
+
+function JellyfishArt({ y }: { y: number }) {
+  const one = (x: number, dy: number, s: number, fill: string) => (
+    <g transform={`translate(${x} ${dy}) scale(${s})`}>
+      {[-3.4, -1.7, 0, 1.7, 3.4].map((t, i) => (
+        <path key={t} d={`M${t} 0q${i % 2 ? 1.4 : -1.4} 2 0 3.6t0 3.4`} fill="none" stroke={fill} strokeWidth="0.55" strokeLinecap="round" />
+      ))}
+      <path d="M-4.6 0.4C-4.6 -6 4.6 -6 4.6 0.4Q3.4 -0.6 2.3 0.4Q1.1 -0.6 0 0.4Q-1.1 -0.6 -2.3 0.4Q-3.4 -0.6 -4.6 0.4Z" fill={fill} fillOpacity="0.9" />
+      <ellipse cy="-2.2" rx="2.2" ry="1.4" fill="#FFF1F7" fillOpacity="0.8" />
+    </g>
+  );
+  const lift = -y * 0.92;
+  return (
+    <g>
+      {one(-1, lift - 1.6, 1.15, '#F58FC4')}
+      {one(6, lift - 4.4, 0.55, '#8FD8FF')}
+      {[[-8, -1], [-6.4, -4.6], [7.4, 1.6], [2.6, -6.4], [-3, 4]].map(([x, dy]) => (
+        <circle key={x} cx={x} cy={lift + dy} r="0.5" fill="none" stroke="#DDF4FF" strokeWidth="0.25" />
+      ))}
+    </g>
+  );
+}
+
+function ToadstoolArt({ y }: { y: number }) {
+  const one = (x: number, z: number, s: number, tilt: number) => {
+    const [px, py] = project(x, y - 1.4, z);
+    return (
+      <g transform={`translate(${px} ${py}) rotate(${tilt}) scale(${s})`}>
+        <path d="M-1.4 0C-1 -2.4 -0.8 -4 -0.9 -5.4H0.9C0.8 -4 1 -2.4 1.4 0Q0 0.7 -1.4 0Z" fill="#F2E9D6" />
+        <path d="M-4.8 -5C-4.6 -10.8 4.6 -10.8 4.8 -5Q0 -3.4 -4.8 -5Z" fill="#C4302B" />
+        <path d="M-4.8 -5Q0 -6.2 4.8 -5Q0 -3.4 -4.8 -5Z" fill="#E8D8BC" />
+        {[[-2.6, -7, 0.75], [0.4, -8.6, 0.9], [2.8, -6.6, 0.6], [-0.4, -6.4, 0.45]].map(([cx, cy, r]) => (
+          <ellipse key={cx} cx={cx} cy={cy} rx={r} ry={r * 0.72} fill="#FBF7EC" />
+        ))}
+      </g>
+    );
+  };
+  return (
+    <g>
+      {[[-6, 2], [-3.4, 5], [0, 6], [4, 4.4], [6, 1], [5, -4], [-5.6, -3.4], [1.8, 2.6]].map(([x, z], i) => {
+        const [px, py] = project(x, y - 2.2, z);
+        return <ellipse key={i} cx={px} cy={py} rx={1.9 - (i % 3) * 0.3} ry="1" fill={i % 2 ? '#5C8A3E' : '#6F9E4A'} />;
+      })}
+      {one(3.4, -3, 0.72, 9)}
+      {one(-1.8, 0.6, 1.05, -4)}
+      {one(4, 3.6, 0.45, 14)}
+    </g>
+  );
+}
+
+function VolcanoArt({ y }: { y: number }) {
+  const lip = ring(3.4, 3.4, 1.4, y + 7);
+  const foot = ring(12.4, 12.8, 5, y);
+  const mouth = project(0, y + 7, 0);
+  const top = mouth[1];
+  return (
+    <g>
+      <path d={toPath(foot)} fill="#2A2527" />
+      <path d={`M${project(-6.2, y, 6.4).join(' ')}L${mouth[0] - 3} ${top}L${mouth[0] + 3} ${top}L${project(6.2, y, -6.4).join(' ')}Q${project(7, y, 7).join(' ')} ${project(-6.2, y, 6.4).join(' ')}Z`} fill="#3A3234" />
+      <path d={toPath(lip)} fill="#F2661F" />
+      <ellipse cx={mouth[0]} cy={top} rx="1.7" ry="0.9" fill="#FFC23D" />
+      {[`M${mouth[0] - 1.6} ${top + 0.8}q-1.8 2.6 -0.6 4.4t-2.4 4.4`, `M${mouth[0] + 1.2} ${top + 1}q0.4 3 2.2 4t1.4 3.8`].map((d) => (
+        <path key={d} d={d} fill="none" stroke="#F2661F" strokeWidth="0.95" strokeLinecap="round" />
+      ))}
+      {[[-1.6, -3], [1.2, -4.6], [2.8, -2.2], [-0.2, -6]].map(([x, dy]) => (
+        <circle key={x} cx={mouth[0] + x} cy={top + dy} r="0.45" fill="#FF8A2A" />
+      ))}
+    </g>
+  );
+}
+
+function MoonArt({ y }: { y: number }) {
+  const [cx, base] = project(0, y, 0);
+  const cy = base - 2;
+  return (
+    <g>
+      {[[-6, -4, 0.3], [6, 3, 0.24], [4.6, -5.2, 0.36], [-5, 4.4, 0.22], [1, 6, 0.28]].map(([x, z, r]) => {
+        const [px, py] = project(x, y, z);
+        return <circle key={`${x}${z}`} cx={px} cy={py} r={r} fill="#FFF8E2" />;
+      })}
+      <circle cx={cx} cy={cy} r="6.6" fill="#BDBCB7" />
+      <path d={`M${cx + 2.4} ${cy - 6.15}A6.6 6.6 0 0 1 ${cx - 4} ${cy + 5.25}A8 8 0 0 0 ${cx + 2.4} ${cy - 6.15}Z`} fill="#6E6E72" fillOpacity="0.55" />
+      {[[-2.6, -2, 1.7], [1.8, 0.6, 1.1], [-0.8, 3, 1.3], [1.4, -3.8, 0.7], [-4, 1.4, 0.6], [3.8, -1.8, 0.55]].map(([x, dy, r]) => (
+        <g key={`${x}${dy}`}>
+          <circle cx={cx + x} cy={cy + dy} r={r} fill="#95948F" />
+          <path d={`M${cx + x - r * 0.9} ${cy + dy + r * 0.4}A${r} ${r} 0 0 0 ${cx + x + r * 0.9} ${cy + dy + r * 0.4}`} fill="none" stroke="#DEDDD8" strokeWidth="0.3" />
+        </g>
+      ))}
+    </g>
   );
 }
 
@@ -535,7 +642,8 @@ export function DeskmatArt({ material, color, size }: { material: DeskmatMateria
 /** One cap showing what it's made of. */
 export function KeycapMaterialArt({ material, color, size }: { material: KeycapMaterial; color: string; size: number | string }) {
   const body = { w: 14, d: 14, w1: 10.6, d1: 11, r: 2 };
-  const shine = { pbt: 0.05, abs: 0.85, pc: 1, ceramic: 1, pudding: 0.2, pom: 0.45, wood: 0.3, metal: 1 }[material];
+  const shine = { pbt: 0.05, abs: 0.85, pc: 1, ceramic: 1, pudding: 0.2, pom: 0.45, wood: 0.3, metal: 1, jelly: 1, frosted: 0.1, marble: 0.9 }[material];
+  const opacity = material === 'pc' ? 0.45 : material === 'jelly' ? 0.74 : material === 'frosted' ? 0.6 : 1;
   return (
     <Art size={size} box={[-14, -13, 28, 22]}>
       <Shadow w={14} d={14} y={-0.4} r={2} />
@@ -545,7 +653,7 @@ export function KeycapMaterialArt({ material, color, size }: { material: KeycapM
           <Block w={11.1} d={11.5} w1={10.6} d1={11} y0={4.9} y1={5.8} r={2} color={color} shine={shine} />
         </>
       ) : (
-        <Block {...body} y0={0} y1={5.8} color={color} shine={shine} opacity={material === 'pc' ? 0.45 : 1} />
+        <Block {...body} y0={0} y1={5.8} color={color} shine={shine} opacity={opacity} />
       )}
       <g transform={onPlane(5.8)} strokeLinecap="round">
         {material === 'wood' &&
@@ -555,9 +663,41 @@ export function KeycapMaterialArt({ material, color, size }: { material: KeycapM
         {material === 'metal' &&
           [-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6].map((z) => <path key={z} d={`M-4 ${z}H4`} stroke="#fff" strokeOpacity="0.3" strokeWidth="0.25" />)}
         {material === 'ceramic' && <path d="M-3.8 2.6Q-4 -3.8 2.6 -3.8" fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="0.9" />}
+        {material === 'marble' && (
+          <g fill="none">
+            <path d="M-4 -2L-1.6 -1L-0.4 1.4L2 2L4 4" stroke="#fff" strokeOpacity="0.7" strokeWidth="0.6" />
+            <path d="M-0.4 1.4L-2.6 3.8M2 -4L1.4 -1.4L3.8 0.2" stroke="#fff" strokeOpacity="0.5" strokeWidth="0.35" />
+          </g>
+        )}
+        {material === 'jelly' && <circle cx="-1.6" cy="-1.8" r="1.3" fill="#fff" fillOpacity="0.55" />}
+        {material === 'frosted' && [-3, -1, 1, 3].flatMap((x) => [-3, -1, 1, 3].map((z) => <circle key={`${x}${z}`} cx={x} cy={z} r="0.35" fill="#fff" fillOpacity="0.6" />))}
         {material === 'pc' && <path d="M-3 3L3 -3M-1 3.6L3.6 -1" fill="none" stroke="#fff" strokeOpacity="0.7" strokeWidth="0.5" />}
       </g>
     </Art>
+  );
+}
+
+/** Where the legend sits on a cap, seen from above. */
+export function LegendStyleArt({ style, size }: { style: LegendStyle; size: number | string }) {
+  const text = { fill: 'currentColor', fontFamily: '"National Park Variable", sans-serif', fontWeight: 600 };
+  return (
+    <svg viewBox="0 0 32 32" width={size} className="block" aria-hidden="true">
+      <rect x="2.5" y="2.5" width="27" height="27" rx="5" fill="currentColor" fillOpacity="0.1" stroke="currentColor" strokeOpacity="0.45" />
+      {style === 'front' ? (
+        <>
+          <path d="M2.8 22H29.2" stroke="currentColor" strokeOpacity="0.45" />
+          <text x="16" y="28" fontSize="6.5" textAnchor="middle" {...text}>A</text>
+        </>
+      ) : style === 'standard' ? (
+        <text x="7.5" y="14.5" fontSize="11" {...text}>A</text>
+      ) : style === 'centered' ? (
+        <text x="16" y="20" fontSize="11" textAnchor="middle" {...text}>A</text>
+      ) : style === 'large' ? (
+        <text x="16" y="23.5" fontSize="21" textAnchor="middle" {...text}>A</text>
+      ) : style === 'minimal' ? (
+        <path d="M16 10.5L21 16H18V20.5H14V16H11Z" fill="currentColor" />
+      ) : null}
+    </svg>
   );
 }
 

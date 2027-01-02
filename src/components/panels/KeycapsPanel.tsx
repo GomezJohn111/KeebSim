@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { ARTISANS, KEYCAP_COLORWAYS, KEYCAP_MATERIALS, KEYCAP_PROFILES, LEGEND_STYLES } from '../../data/catalog';
 import { useKeyboardStore } from '../../store/useKeyboardStore';
-import { ArtisanArt, CapTrioArt, KeycapMaterialArt, KeycapProfileArt } from '../art/PartArt';
+import { ArtisanArt, CapTrioArt, KeycapMaterialArt, KeycapProfileArt, LegendStyleArt } from '../art/PartArt';
 import { Section, Segmented, Swatches, Tile, TileGrid, Toggle } from '../ui';
 
 const ZONES = [
@@ -9,6 +10,12 @@ const ZONES = [
   { id: 'accent', label: 'Accents' },
   { id: 'space', label: 'Spacebar' },
   { id: 'legend', label: 'Legends' },
+] as const;
+
+const TONES = [
+  { id: 'Light', label: 'Light' },
+  { id: 'Dark', label: 'Dark' },
+  { id: 'Color', label: 'Colorful' },
 ] as const;
 
 const PAINT = ['#DF6D5B', '#D89A94', '#FBBF24', '#5C705C', '#8CC0DE', '#3E5C8A', '#1D1D1F', '#F5F5F2'];
@@ -23,12 +30,14 @@ export function KeycapsPanel() {
   const profiles = KEYCAP_PROFILES.filter((p) => p.formFactor === formFactor);
   const profile = KEYCAP_PROFILES.find((p) => p.id === keycaps.profile) ?? KEYCAP_PROFILES[0];
   const painted = Object.keys(keycaps.perKeyColors).length;
+  const [tone, setTone] = useState(() => KEYCAP_COLORWAYS.find((c) => c.id === keycaps.colorwayId)?.tone ?? 'Light');
 
   return (
     <>
       <Section title="Colors">
+        <Segmented label="Colorway group" options={TONES} value={tone} onChange={setTone} />
         <TileGrid>
-          {KEYCAP_COLORWAYS.map((c) => (
+          {KEYCAP_COLORWAYS.filter((c) => c.tone === tone).map((c) => (
             <Tile key={c.id} label={c.name} selected={c.id === keycaps.colorwayId} onClick={() => store.setColorway(c.id)}>
               <CapTrioArt colors={c.colors} size={74} />
             </Tile>
@@ -99,7 +108,13 @@ export function KeycapsPanel() {
       </Section>
 
       <Section title="Legends">
-        <Segmented label="Legend style" options={LEGEND_STYLES.map((l) => ({ id: l.id, label: l.name }))} value={keycaps.legendStyle} onChange={store.setLegendStyle} />
+        <TileGrid>
+          {LEGEND_STYLES.map((l) => (
+            <Tile key={l.id} label={l.name} selected={l.id === keycaps.legendStyle} onClick={() => store.setLegendStyle(l.id)}>
+              <LegendStyleArt style={l.id} size={44} />
+            </Tile>
+          ))}
+        </TileGrid>
         <Segmented
           label="Legend system"
           options={[
