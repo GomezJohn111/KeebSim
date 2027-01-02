@@ -16,6 +16,7 @@ const TONES = [
   { id: 'Light', label: 'Light' },
   { id: 'Dark', label: 'Dark' },
   { id: 'Color', label: 'Colorful' },
+  { id: 'Gradient', label: 'Fades' },
 ] as const;
 
 const PAINT = ['#DF6D5B', '#D89A94', '#FBBF24', '#5C705C', '#8CC0DE', '#3E5C8A', '#1D1D1F', '#F5F5F2'];

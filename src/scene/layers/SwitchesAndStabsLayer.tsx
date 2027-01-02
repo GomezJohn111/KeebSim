@@ -61,7 +61,7 @@ export function SwitchesAndStabsLayer({
 
   const switchTopGeom = useMemo(() => getSwitchTopHousingGeometry(), []);
   const switchBottomGeom = useMemo(() => getSwitchBottomHousingGeometry(), []);
-  const stemGeom = useMemo(() => getStemGeometry(getStemShape(sw.id)), [sw.id]);
+  const stemGeom = useMemo(() => getStemGeometry(getStemShape(sw.id, sw.walled)), [sw.id, sw.walled]);
   const stabStemGeom = useMemo(() => getStemGeometry('mx'), []);
   const stabilizedKeys = useMemo(() => keys.filter((k) => k.hasStabilizer), [keys]);
 
@@ -218,7 +218,7 @@ export function SwitchesAndStabsLayer({
       </instancedMesh>
 
       {/* Stems. The depth offset stops edge-on slivers showing as specks through thin caps. */}
-      <instancedMesh ref={stemRef} key={`stem_${getStemShape(sw.id)}`} args={[stemGeom, undefined, count]} castShadow>
+      <instancedMesh ref={stemRef} key={`stem_${getStemShape(sw.id, sw.walled)}`} args={[stemGeom, undefined, count]} castShadow>
         <meshStandardMaterial color={sw.stemColor} roughness={0.34} metalness={0.06} polygonOffset polygonOffsetFactor={1} />
       </instancedMesh>
 

@@ -187,7 +187,10 @@ export function SwitchesPanel() {
           <TileGrid>
             {shown.map((sw) => (
               <Tile key={sw.id} label={sw.shortName} selected={sw.id === selectedId} onClick={() => setSwitchId(sw.id)}>
-                <SwitchArt spec={sw} size={68} />
+                {/* Long list: leave drawings that are scrolled out of view unpainted */}
+                <span className="block [contain-intrinsic-size:auto_68px] [content-visibility:auto]">
+                  <SwitchArt spec={sw} size={68} />
+                </span>
               </Tile>
             ))}
           </TileGrid>

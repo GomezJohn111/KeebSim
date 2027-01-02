@@ -57,6 +57,8 @@ const CAP_HEIGHT: Record<KeyboardConfig['keycaps']['profile'], number> = {
   osa: 1.1,
   asa: 1.4,
   mda: 0.98,
+  sal: 1.26,
+  mao: 1.2,
   sa: 1.48,
   mt3: 1.36,
   kat: 1.3,
@@ -90,6 +92,8 @@ const CAP_WALL: Partial<Record<KeyboardConfig['keycaps']['profile'], number>> = 
   mda: 1.18,
   moa: 0.8,
   ldsa: 1.2,
+  sal: 1.08,
+  mao: 0.72,
 };
 
 /** Where a build's parts colour the recorded keystroke, so the recording follows the parts as well. */

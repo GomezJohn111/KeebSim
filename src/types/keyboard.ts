@@ -128,11 +128,85 @@ export type SwitchId =
   | 'choc2-brown'
   | 'choc2-blue'
   | 'mx-lp-red'
-  | 'mx-lp-speed';
+  | 'mx-lp-speed'
+  | 'akko-creamy-blue-u1'
+  | 'akko-piano-u1'
+  | 'akko-crystal-silver-u1'
+  | 'akko-creamy-purple-u1'
+  | 'akko-creamy-yellow-u1'
+  | 'akko-v5-creamy-blue-pro'
+  | 'akko-v5-creamy-yellow-pro'
+  | 'akko-astrolink'
+  | 'akko-astroaim'
+  | 'akko-flash'
+  | 'akko-rosewood'
+  | 'akko-botany'
+  | 'akko-bittersweet'
+  | 'akko-cilantro'
+  | 'akko-stellar-rose'
+  | 'akko-mirror'
+  | 'akko-starlit'
+  | 'akko-green-fog'
+  | 'akko-dracula'
+  | 'akko-creamy-cyan'
+  | 'akko-fairy'
+  | 'akko-penguin'
+  | 'akko-v3-creamy-purple-pro'
+  | 'akko-v3-matcha-green-pro'
+  | 'akko-v3-crystal-pro'
+  | 'akko-v3-silver-pro'
+  | 'akko-v3-piano-pro'
+  | 'akko-v3-creamy-black-pro'
+  | 'akko-v3-creamy-blue-pro'
+  | 'akko-v3-creamy-yellow'
+  | 'akko-v3-creamy-blue'
+  | 'akko-haze-pink'
+  | 'akko-wine-white'
+  | 'akko-wine-red'
+  | 'akko-piano'
+  | 'akko-crystal-wine-red'
+  | 'akko-snow-blue-gray'
+  | 'akko-air'
+  | 'akko-crystal-silver'
+  | 'akko-crystal-blue'
+  | 'akko-crystal'
+  | 'akko-pom-brown'
+  | 'akko-pom-pink'
+  | 'akko-pom-silver'
+  | 'akko-jelly-black'
+  | 'akko-jelly-white'
+  | 'akko-sakura'
+  | 'akko-starfish'
+  | 'akko-sponge'
+  | 'akko-lavender-cs'
+  | 'akko-vintage-white'
+  | 'akko-radiant-red'
+  | 'akko-ocean-blue'
+  | 'akko-rose-red'
+  | 'akko-ttc-princess'
+  | 'akko-ttc-demon'
+  | 'ttc-gold-red'
+  | 'ttc-gold-brown'
+  | 'ttc-gold-blue'
+  | 'gateron-orange'
+  | 'gateron-pink'
+  | 'gateron-smoothie'
+  | 'gateron-cj'
+  | 'gateron-north-pole'
+  | 'gateron-quinn'
+  | 'hmx-macchiato'
+  | 'hmx-hyacinth'
+  | 'leobog-graywood'
+  | 'sp-star-meteor-white'
+  | 'ktt-strawberry'
+  | 'outemu-silent-peach'
+  | 'haimu-heartbeat'
+  | 'wuque-morandi'
+  | 'box-pink';
 
 export type StabilizerMod = 'stock' | 'lubed' | 'holee';
 
-export type KeycapProfile = 'cherry' | 'oem' | 'osa' | 'asa' | 'mda' | 'sa' | 'mt3' | 'kat' | 'moa' | 'dsa' | 'xda' | 'low-profile' | 'ldsa' | 'mbk';
+export type KeycapProfile = 'cherry' | 'oem' | 'osa' | 'asa' | 'mda' | 'sal' | 'mao' | 'sa' | 'mt3' | 'kat' | 'moa' | 'dsa' | 'xda' | 'low-profile' | 'ldsa' | 'mbk';
 export type KeycapMaterial = 'pbt' | 'abs' | 'pc' | 'ceramic' | 'pudding' | 'pom' | 'wood' | 'metal' | 'jelly' | 'frosted' | 'marble';
 export type LegendStyle = 'standard' | 'centered' | 'front' | 'large' | 'minimal' | 'blank';
 export type OsLegendMode = 'mac' | 'win';
@@ -237,6 +311,8 @@ export interface KeyboardConfig {
       accent: string;
       space: string;
       legend: string;
+      /** Colors for the top and bottom rows; the rows between are blended. */
+      gradient?: [string, string];
     };
     legendStyle: LegendStyle;
     osLegends: OsLegendMode;
@@ -278,6 +354,10 @@ export interface SwitchSpec {
   /** Set when the lower half isn't the same plastic as the top. */
   bottomOpacity?: number;
   stemColor: string;
+  /** A stem with dustproof walls around the cross. */
+  walled?: boolean;
+  /** A long stem that lands on the center post first. */
+  longPole?: boolean;
   baseSamplePack: string;
   dsp: {
     pitch: number;

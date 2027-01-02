@@ -23,6 +23,8 @@ interface KeycapsLayerProps {
 function getKeyBaseColor(key: KeyDef, config: KeyboardConfig): string {
   const custom = config.keycaps.perKeyColors[key.code];
   if (custom) return custom;
+  const { gradient } = config.keycaps.colors;
+  if (gradient) return `#${new THREE.Color(gradient[0]).lerp(new THREE.Color(gradient[1]), Math.min(1, key.row / 4)).getHexString()}`;
   if (key.zone === 'space') return config.keycaps.colors.space;
   if (key.zone === 'accent') return config.keycaps.colors.accent;
   if (key.zone === 'modifier') return config.keycaps.colors.modifier;

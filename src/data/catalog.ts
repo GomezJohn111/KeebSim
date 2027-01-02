@@ -1,3 +1,4 @@
+import { MORE_SWITCHES } from './moreSwitches';
 import {
   ArtisanId,
   CaseFinish,
@@ -261,8 +262,8 @@ export const SWITCHES: SwitchSpec[] = [
   },
   {
     id: 'akko-cream-yellow',
-    name: 'Akko V3 Cream Yellow Pro',
-    shortName: 'Cream Yellow',
+    name: 'Akko V3 Creamy Yellow Pro',
+    shortName: 'Yellow Pro',
     brand: 'Akko',
     formFactor: 'standard',
     type: 'Linear',
@@ -274,10 +275,11 @@ export const SWITCHES: SwitchSpec[] = [
     soundTag: 'Creamy',
     soundProfile: 'Budget Creamy',
     description: 'Smooth dustproof-stem linear with a thick, creamy mid-range.',
-    housingTopColor: '#F6E7B4',
-    housingBottomColor: '#E8D38E',
+    housingTopColor: '#F1E58C',
+    housingBottomColor: '#E8D660',
     housingOpacity: 0.94,
-    stemColor: '#E0A82E',
+    stemColor: '#E6D466',
+    walled: true,
     baseSamplePack: 'eg-oreo',
     dsp: { pitch: 0.96, lowDb: 2.8, midDb: 2.6, highDb: -0.9, clickBar: 0, tactileBump: 0, dampening: 0.05 },
   },
@@ -547,6 +549,7 @@ export const SWITCHES: SwitchSpec[] = [
     housingBottomColor: '#F5B8CE',
     housingOpacity: 0.55,
     stemColor: '#E9668F',
+    walled: true,
     baseSamplePack: 'eg-crystal-purple',
     dsp: { pitch: 1.12, lowDb: -1.2, midDb: 3.2, highDb: 3.0, clickBar: 0, tactileBump: 0, dampening: 0 },
   },
@@ -565,10 +568,10 @@ export const SWITCHES: SwitchSpec[] = [
     soundTag: 'Creamy',
     soundProfile: 'Smooth Mid',
     description: 'Medium linear with a rounded, easy landing.',
-    housingTopColor: '#CFE3B4',
-    housingBottomColor: '#CFE3B4',
+    housingTopColor: '#7FB878',
+    housingBottomColor: '#2F6B3C',
     housingOpacity: 0.62,
-    stemColor: '#7FA84E',
+    stemColor: '#2F5F36',
     baseSamplePack: 'eg-oreo',
     dsp: { pitch: 0.98, lowDb: 1.8, midDb: 2.2, highDb: 0.4, clickBar: 0, tactileBump: 0, dampening: 0 },
   },
@@ -579,18 +582,19 @@ export const SWITCHES: SwitchSpec[] = [
     brand: 'Akko',
     formFactor: 'standard',
     type: 'Linear',
-    actuationG: 50,
-    bottomOutG: 60,
-    preTravelMm: 1.9,
-    totalTravelMm: 3.5,
+    actuationG: 43,
+    bottomOutG: 50,
+    preTravelMm: 1.0,
+    totalTravelMm: 3.0,
     materials: 'PC / Nylon / POM',
     soundTag: 'Clack',
     soundProfile: 'Long Pole',
-    description: 'Slightly short travel with a sharper bottom-out.',
-    housingTopColor: '#E3E7EC',
-    housingBottomColor: '#E3E7EC',
+    description: 'Akko’s fast CS linear: one millimeter to actuate.',
+    housingTopColor: '#DDE0E2',
+    housingBottomColor: '#8E9298',
     housingOpacity: 0.62,
-    stemColor: '#B8BEC8',
+    stemColor: '#9A9EA4',
+    walled: true,
     baseSamplePack: 'cherrymx-red-abs',
     dsp: { pitch: 1.09, lowDb: -0.8, midDb: 3.0, highDb: 3.4, clickBar: 0, tactileBump: 0, dampening: 0 },
   },
@@ -613,6 +617,7 @@ export const SWITCHES: SwitchSpec[] = [
     housingBottomColor: '#E3E7EC',
     housingOpacity: 0.62,
     stemColor: '#8F98A6',
+    walled: true,
     baseSamplePack: 'cherrymx-red-abs',
     dsp: { pitch: 1.17, lowDb: -2.0, midDb: 2.4, highDb: 4.0, clickBar: 0, tactileBump: 0, dampening: 0 },
   },
@@ -841,7 +846,7 @@ export const SWITCHES: SwitchSpec[] = [
   },
   {
     id: 'akko-lavender',
-    name: 'Akko V3 Lavender Purple',
+    name: 'Akko V3 Lavender Purple Pro',
     shortName: 'Lavender Pro',
     brand: 'Akko',
     formFactor: 'standard',
@@ -854,11 +859,12 @@ export const SWITCHES: SwitchSpec[] = [
     soundTag: 'Creamy',
     soundProfile: 'Light Musical',
     description: 'Easy-going early-bump tactile with a bright, pleasant rhythm.',
-    housingTopColor: '#DCD2F2',
-    housingBottomColor: '#B8A5DF',
+    housingTopColor: '#9A55C8',
+    housingBottomColor: '#6E2FA6',
     housingOpacity: 0.8,
     bottomOpacity: 1,
-    stemColor: '#7C5CC4',
+    stemColor: '#8A47BC',
+    walled: true,
     baseSamplePack: 'eg-crystal-purple',
     dsp: { pitch: 1.03, lowDb: 1.1, midDb: 2.8, highDb: 1.1, clickBar: 0, tactileBump: 0.42, dampening: 0 },
   },
@@ -1075,11 +1081,12 @@ export const SWITCHES: SwitchSpec[] = [
     materials: 'PC / PC / POM',
     soundTag: 'Poppy',
     soundProfile: 'Bubbly Bump',
-    description: 'Light press with a rounded bump and a popping landing.',
+    description: 'Bumps on the way down and again on the way up.',
     housingTopColor: '#B4D8F2',
     housingBottomColor: '#B4D8F2',
     housingOpacity: 0.55,
     stemColor: '#3F8FD6',
+    walled: true,
     baseSamplePack: 'eg-crystal-purple',
     dsp: { pitch: 1.11, lowDb: -1.0, midDb: 3.0, highDb: 2.8, clickBar: 0, tactileBump: 0.44, dampening: 0 },
   },
@@ -1102,6 +1109,7 @@ export const SWITCHES: SwitchSpec[] = [
     housingBottomColor: '#D6C3F0',
     housingOpacity: 0.55,
     stemColor: '#8B5CC9',
+    walled: true,
     baseSamplePack: 'eg-crystal-purple',
     dsp: { pitch: 1.07, lowDb: -0.2, midDb: 2.4, highDb: 2.0, clickBar: 0, tactileBump: 0.34, dampening: 0 },
   },
@@ -1986,6 +1994,7 @@ export const SWITCHES: SwitchSpec[] = [
     baseSamplePack: 'cherrymx-black-pbt',
     dsp: { pitch: 1.13, lowDb: -1.0, midDb: 2.2, highDb: 3.4, clickBar: 0, tactileBump: 0, dampening: 0 },
   },
+  ...MORE_SWITCHES,
 ];
 
 /** Wood keeps its own colour whatever the case was painted before. */
@@ -2108,6 +2117,8 @@ export const KEYCAP_PROFILES: Array<{
   { id: 'osa', name: 'OSA', formFactor: 'standard', heightNote: 'OEM height with a round dish', soundNote: 'Soft and hollow' },
   { id: 'asa', name: 'ASA', formFactor: 'standard', heightNote: 'Tall and rounded, between OEM and SA', soundNote: 'Thick and deep' },
   { id: 'mda', name: 'MDA', formFactor: 'standard', heightNote: 'Medium height with a wide, scooped top', soundNote: 'Tight and clean' },
+  { id: 'sal', name: 'SAL', formFactor: 'standard', heightNote: 'Akko’s lower take on SA, round on top', soundNote: 'Full and rounded' },
+  { id: 'mao', name: 'MAO', formFactor: 'standard', heightNote: 'Akko’s tall profile with very round corners', soundNote: 'Soft and hollow' },
   { id: 'sa', name: 'SA', formFactor: 'standard', heightNote: 'Very tall with a round dish', soundNote: 'Deep and resonant' },
   { id: 'mt3', name: 'MT3', formFactor: 'standard', heightNote: 'Tall with a deep scoop and crisp edges', soundNote: 'Full and low' },
   { id: 'kat', name: 'KAT', formFactor: 'standard', heightNote: 'Tall with soft, rounded shoulders', soundNote: 'Warm and rounded' },
@@ -2148,7 +2159,7 @@ export const LEGEND_STYLES: Array<{ id: LegendStyle; name: string }> = [
 
 export interface ColorwayPreset {
   /** Which group the swatch is listed under. */
-  tone: 'Light' | 'Dark' | 'Color';
+  tone: 'Light' | 'Dark' | 'Color' | 'Gradient';
   id: string;
   name: string;
   colors: {
@@ -2157,6 +2168,7 @@ export interface ColorwayPreset {
     accent: string;
     space: string;
     legend: string;
+    gradient?: [string, string];
   };
 }
 
@@ -2412,6 +2424,138 @@ export const KEYCAP_COLORWAYS: ColorwayPreset[] = [
     tone: 'Color',
     name: 'Coral Reef',
     colors: { alpha: '#1F8A8A', modifier: '#156868', accent: '#FF7D66', space: '#FF7D66', legend: '#F2FFFD' },
+  },
+  {
+    id: 'marrs-green',
+    tone: 'Dark',
+    name: 'Marrs Green',
+    colors: { alpha: '#34383A', modifier: '#157A78', accent: '#157A78', space: '#34383A', legend: '#D9B45C' },
+  },
+  {
+    id: 'black-silver',
+    tone: 'Dark',
+    name: 'Black & Silver',
+    colors: { alpha: '#3A3B3E', modifier: '#26272A', accent: '#C9CBCF', space: '#3A3B3E', legend: '#E8E9EC' },
+  },
+  {
+    id: 'black-cyan',
+    tone: 'Dark',
+    name: 'Black & Cyan',
+    colors: { alpha: '#3A3D40', modifier: '#1F2224', accent: '#12B5BE', space: '#3A3D40', legend: '#E7FBFC' },
+  },
+  {
+    id: 'black-rose',
+    tone: 'Dark',
+    name: 'Black & Rose',
+    colors: { alpha: '#403A3F', modifier: '#26222A', accent: '#E5467F', space: '#403A3F', legend: '#FCE8F0' },
+  },
+  {
+    id: 'black-bronze',
+    tone: 'Dark',
+    name: 'Black & Bronze',
+    colors: { alpha: '#35332F', modifier: '#1F1E1C', accent: '#E39A2D', space: '#35332F', legend: '#EAD3A4' },
+  },
+  {
+    id: 'black-pink',
+    tone: 'Dark',
+    name: 'Black & Pink',
+    colors: { alpha: '#6E6C70', modifier: '#242226', accent: '#E88FB0', space: '#6E6C70', legend: '#FFE4EF' },
+  },
+  {
+    id: 'bred',
+    tone: 'Dark',
+    name: 'Bred',
+    colors: { alpha: '#2A2123', modifier: '#8A2A30', accent: '#E9E4E2', space: '#2A2123', legend: '#F2E7E5' },
+  },
+  {
+    id: 'psittacus',
+    tone: 'Dark',
+    name: 'Psittacus',
+    colors: { alpha: '#6A6C6F', modifier: '#34363A', accent: '#E0474C', space: '#6A6C6F', legend: '#F1F1F1' },
+  },
+  {
+    id: 'warm-gray',
+    tone: 'Light',
+    name: 'Warm Gray',
+    colors: { alpha: '#D8D2C0', modifier: '#9C957F', accent: '#6E6854', space: '#9C957F', legend: '#2E2B22' },
+  },
+  {
+    id: 'cool-gray',
+    tone: 'Light',
+    name: 'Cool Gray',
+    colors: { alpha: '#D9DBD7', modifier: '#9EA29F', accent: '#6F7473', space: '#9EA29F', legend: '#25292A' },
+  },
+  {
+    id: 'red-fuji',
+    tone: 'Light',
+    name: 'Red Fuji',
+    colors: { alpha: '#EFEEEB', modifier: '#EFEEEB', accent: '#E0796B', space: '#4FC3B8', legend: '#7B6C66' },
+  },
+  {
+    id: 'prunus',
+    tone: 'Light',
+    name: 'Prunus Sakura',
+    colors: { alpha: '#F3F2F1', modifier: '#F4BFD0', accent: '#F4BFD0', space: '#F3F2F1', legend: '#8A5566' },
+  },
+  {
+    id: 'mountain',
+    tone: 'Light',
+    name: 'Mountain',
+    colors: { alpha: '#E6D8BF', modifier: '#5A4436', accent: '#2B201A', space: '#E6D8BF', legend: '#3C2D22' },
+  },
+  {
+    id: 'carolina',
+    tone: 'Color',
+    name: 'Carolina Blue',
+    colors: { alpha: '#EDEDE9', modifier: '#4BA9DC', accent: '#4BA9DC', space: '#EDEDE9', legend: '#1D4E73' },
+  },
+  {
+    id: 'periwinkle',
+    tone: 'Color',
+    name: 'Very Peri',
+    colors: { alpha: '#F0F0F4', modifier: '#6667AB', accent: '#86B34A', space: '#6667AB', legend: '#33346A' },
+  },
+  {
+    id: 'provence',
+    tone: 'Color',
+    name: 'Provence',
+    colors: { alpha: '#6A55B0', modifier: '#4C3A8C', accent: '#A698D8', space: '#4C3A8C', legend: '#F3F0FF' },
+  },
+  {
+    id: 'chicago',
+    tone: 'Color',
+    name: 'Chicago',
+    colors: { alpha: '#ECEBE8', modifier: '#8A2A30', accent: '#232021', space: '#ECEBE8', legend: '#2A1A1C' },
+  },
+  {
+    id: 'chocolate',
+    tone: 'Color',
+    name: 'Chocolate',
+    colors: { alpha: '#7A4A2B', modifier: '#4A2E1E', accent: '#F2C200', space: '#EDE8DF', legend: '#FBEFD9' },
+  },
+  {
+    id: 'grad-purple',
+    tone: 'Gradient',
+    name: 'Purple Fade',
+    colors: { alpha: '#5A387A', modifier: '#724595', accent: '#8A52B0', space: '#2A1E45', legend: '#F4EEFA', gradient: ['#8A52B0', '#2A1E45'] },
+  },
+  {
+    id: 'grad-blue',
+    tone: 'Gradient',
+    name: 'Blue Fade',
+    colors: { alpha: '#B4C4DA', modifier: '#99B1CF', accent: '#7E9EC4', space: '#E9EBEF', legend: '#22334A', gradient: ['#7E9EC4', '#E9EBEF'] },
+  },
+  {
+    id: 'grad-pink',
+    tone: 'Gradient',
+    name: 'Black to Pink',
+    colors: { alpha: '#8B6874', modifier: '#5C474E', accent: '#2E2628', space: '#E8ABC0', legend: '#FFF1F5', gradient: ['#2E2628', '#E8ABC0'] },
+  },
+  {
+    id: 'grad-forest',
+    tone: 'Gradient',
+    name: 'Forest Fade',
+    colors: { alpha: '#687A34', modifier: '#47562F', accent: '#26322A', space: '#ABC23F', legend: '#F4F8E6', gradient: ['#26322A', '#ABC23F'] },
   },
 ];
 

@@ -51,12 +51,16 @@ const PLASTICS: Plastic[] = [
   { match: /uhmwpe/i, hz: 1180, t60: 0.017, contact: 1.5, scratch: 0.03 },
   { match: /ink/i, hz: 1020, t60: 0.021, contact: 1.28, scratch: 0.05 },
   { match: /pa12/i, hz: 2060, t60: 0.021, contact: 0.94, scratch: 0.07 },
+  // Polyketone sits between POM and nylon: slick, with a slightly drier knock.
+  { match: /pok/i, hz: 1660, t60: 0.022, contact: 1.08, scratch: 0.09 },
+  { match: /t5/i, hz: 2200, t60: 0.022, contact: 0.9, scratch: 0.08 },
+  { match: /\bly\b/i, hz: 1700, t60: 0.024, contact: 1.08, scratch: 0.05 },
   { match: /milky/i, hz: 1240, t60: 0.017, contact: 1.28, scratch: 0.12 },
   { match: /proprietary/i, hz: 1110, t60: 0.02, contact: 1.2, scratch: 0.06 },
   { match: /clear pc/i, hz: 2950, t60: 0.028, contact: 0.76, scratch: 0.15 },
   { match: /pc/i, hz: 2520, t60: 0.025, contact: 0.84, scratch: 0.13 },
   { match: /modified nylon/i, hz: 1860, t60: 0.021, contact: 0.96, scratch: 0.07 },
-  { match: /nylon/i, hz: 1520, t60: 0.017, contact: 1.1, scratch: 0.13 },
+  { match: /nylon|\bpa(6|66)?\b/i, hz: 1520, t60: 0.017, contact: 1.1, scratch: 0.13 },
   { match: /pom/i, hz: 1780, t60: 0.03, contact: 1.04, scratch: 0.34 },
 ];
 const plastic = (name: string) => PLASTICS.find((p) => p.match.test(name)) ?? PLASTICS[PLASTICS.length - 2];
@@ -85,7 +89,7 @@ export function getSwitchVoice(sw: SwitchSpec): SwitchVoice {
   const slim = sw.formFactor === 'low-profile';
   const box = sw.id.startsWith('box-');
   // Shorter travel in a full-size switch means a longer stem that meets the centre post first.
-  const pole = !slim && !box && !silent ? Math.max(0, Math.min(1, (3.95 - sw.totalTravelMm) / 0.5)) : 0;
+  const pole = sw.longPole ? 1 : !slim && !box && !silent ? Math.max(0, Math.min(1, (3.95 - sw.totalTravelMm) / 0.5)) : 0;
   const size = (slim ? 1.24 : box ? 1.12 : 1) * (1 + mould(sw.id, 1) * 0.1);
 
   const jacket = sw.id.startsWith('mx-') || sw.id === 'gateron-blue';

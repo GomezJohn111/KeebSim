@@ -30,6 +30,8 @@ export const KEYCAP_SPECS: Record<KeycapProfile, KeycapSpec> = {
   osa: { h: 0.505, taper: 0.69, tilt: [-0.11, -0.055, 0.01, 0.1, 0.06], bonus: [0.1, 0.045, 0, 0.01, 0.03], dish: 0.065, spherical: true, cornerTop: 0.18, edge: 0.04, belly: 0.018 },
   asa: { h: 0.62, taper: 0.71, tilt: [-0.14, -0.065, 0, 0.11, 0.05], bonus: [0.13, 0.06, 0, 0.02, 0.04], dish: 0.056, spherical: true, cornerTop: 0.15, edge: 0.045, belly: 0.022 },
   mda: { h: 0.46, taper: 0.75, tilt: [-0.07, -0.03, 0, 0.05, 0.02], bonus: [0.07, 0.03, 0, -0.01, -0.02], dish: 0.07, spherical: true, cornerTop: 0.19, edge: 0.032, belly: 0.018 },
+  sal: { h: 0.56, taper: 0.7, tilt: [-0.12, -0.06, 0, 0.11, 0.05], bonus: [0.11, 0.05, 0, 0.01, 0.03], dish: 0.07, spherical: true, cornerTop: 0.2, edge: 0.048, belly: 0.024 },
+  mao: { h: 0.585, taper: 0.73, tilt: [-0.1, -0.05, 0, 0.08, 0.04], bonus: [0.08, 0.035, 0, 0.01, 0.025], dish: 0.05, spherical: true, cornerTop: 0.27, edge: 0.065, belly: 0.04 },
   sa: { h: 0.68, taper: 0.66, tilt: [-0.13, -0.06, 0, 0.1, 0.03], bonus: [0.14, 0.07, 0, 0.03, 0.05], dish: 0.075, spherical: true, cornerTop: 0.16, edge: 0.04, belly: 0.035 },
   mt3: { h: 0.62, taper: 0.72, tilt: [-0.19, -0.08, 0.01, 0.13, 0.05], bonus: [0.13, 0.06, 0, 0.03, 0.05], dish: 0.1, spherical: true, cornerTop: 0.11, edge: 0.016, belly: 0.012 },
   kat: { h: 0.58, taper: 0.68, tilt: [-0.12, -0.05, 0, 0.09, 0.04], bonus: [0.12, 0.05, 0, 0.02, 0.04], dish: 0.06, spherical: true, cornerTop: 0.2, edge: 0.055, belly: 0.03 },
@@ -288,11 +290,11 @@ export function getSwitchBottomHousingGeometry(): THREE.BufferGeometry {
  */
 export type StemShape = 'mx' | 'box' | 'walled' | 'round' | 'choc';
 
-export function getStemShape(switchId: string): StemShape {
+export function getStemShape(switchId: string, walled = false): StemShape {
   if (switchId.startsWith('box-')) return 'box';
   if (switchId.startsWith('choc-')) return 'choc';
   if (switchId.startsWith('gateron-lp-')) return 'round';
-  if (switchId.startsWith('akko-') || switchId.startsWith('lichicx-')) return 'walled';
+  if (walled || switchId.startsWith('lichicx-')) return 'walled';
   return 'mx';
 }
 

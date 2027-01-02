@@ -701,10 +701,10 @@ export function LegendStyleArt({ style, size }: { style: LegendStyle; size: numb
   );
 }
 
-export function CapTrioArt({ colors, size }: { colors: { alpha: string; modifier: string; accent: string }; size: number | string }) {
+export function CapTrioArt({ colors, size }: { colors: { alpha: string; modifier: string; accent: string; gradient?: [string, string] }; size: number | string }) {
   return (
     <Art size={size} box={[-25, -17, 50, 30]}>
-      {[colors.modifier, colors.alpha, colors.accent].map((c, i) => (
+      {(colors.gradient ? [colors.gradient[0], colors.alpha, colors.gradient[1]] : [colors.modifier, colors.alpha, colors.accent]).map((c, i) => (
         <g key={i} transform={`translate(${(i - 1) * 13.2} ${(i - 1) * -3.2})`}>
           <Shadow w={11.5} d={11.5} y={-0.4} r={1.5} />
           <Block w={11.5} d={11.5} w1={8.8} d1={9} y0={0} y1={4.8} r={1.5} color={c} shine={0.4} />

@@ -145,7 +145,7 @@ export interface KeyboardStore {
   setKeycapProfile: (profile: KeycapProfile) => void;
   setKeycapMaterial: (material: KeycapMaterial) => void;
   setColorway: (colorwayId: string) => void;
-  setKeycapColor: (zone: keyof KeyboardConfig['keycaps']['colors'], color: string) => void;
+  setKeycapColor: (zone: Exclude<keyof KeyboardConfig['keycaps']['colors'], 'gradient'>, color: string) => void;
   setLegendStyle: (style: LegendStyle) => void;
   setOsLegends: (os: OsLegendMode) => void;
   setArtisan: (artisan: ArtisanId) => void;
@@ -388,7 +388,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
         keycaps: {
           ...prev.keycaps,
           colorwayId: 'custom',
-          colors: { ...prev.keycaps.colors, [zone]: color },
+          colors: { ...prev.keycaps.colors, [zone]: color, gradient: zone === 'legend' ? prev.keycaps.colors.gradient : undefined },
         },
       }))
     ),

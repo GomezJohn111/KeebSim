@@ -278,6 +278,18 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       cavityWet += 0.07;
       insights.push('Tall SA spherical keycaps deepen resonance noticeably');
       break;
+    case 'sal':
+      pitchMult *= 0.93;
+      lowDb += 1.9;
+      highDb -= 0.6;
+      cavityWet += 0.03;
+      break;
+    case 'mao':
+      pitchMult *= 0.94;
+      lowDb += 2.2;
+      highDb -= 1.4;
+      cavityWet += 0.04;
+      break;
     case 'osa':
       pitchMult *= 0.97;
       midDb += 0.6;

@@ -164,7 +164,7 @@ export function SwitchArt({
 }) {
   const clip = useId();
   const low = spec.formFactor === 'low-profile';
-  const shape = getStemShape(spec.id);
+  const shape = getStemShape(spec.id, spec.walled);
   const { housingTopColor: top, housingBottomColor: bottom, stemColor: stem } = spec;
   const clear = spec.housingOpacity < 0.85;
   const cherry = spec.id.startsWith('mx-') || spec.id === 'silent-red';

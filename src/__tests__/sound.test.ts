@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import type { SwitchId } from '../types/keyboard';
 import { describe, expect, it } from 'vitest';
 import { computeAcousticProfile } from '../audio/acousticProfile';
 import { getBoardModes, renderStrike } from '../audio/modalSynth';
@@ -155,5 +156,29 @@ describe('stem shapes', () => {
     expect(getStemShape('choc-sunset')).toBe('choc');
     expect(getStemShape('gateron-lp-red')).toBe('round');
     expect(getStemShape('alpaca')).toBe('mx');
+  });
+});
+
+describe('what Akko says about its own switches', () => {
+  /** Where the energy of a strike sits, in Hz: lower is deeper. */
+  const center = (id: SwitchId) => {
+    const bands = spectrum(build({ switch: { ...DEFAULT_CONFIG.switch, id } })).map((db) => 10 ** (db / 10));
+    return Math.exp(bands.reduce((sum, e, i) => sum + e * Math.log(160 * 1.26 ** i), 0) / bands.reduce((sum, e) => sum + e, 0));
+  };
+
+  it('keeps Rosewood deep and Botany a pitch above it', () => {
+    expect(center('akko-rosewood')).toBeLessThan(center('akko-botany'));
+  });
+
+  it('keeps AstroAim lower-pitched than Astrolink', () => {
+    expect(center('akko-astroaim')).toBeLessThan(center('akko-astrolink'));
+  });
+
+  it('puts the thocky switches below the crisp and clean ones', () => {
+    for (const deep of ['akko-rosewood', 'akko-bittersweet', 'akko-green-fog'] as const) {
+      for (const bright of ['akko-mirror', 'akko-creamy-purple-u1', 'akko-astrolink'] as const) {
+        expect(center(deep), `${deep} under ${bright}`).toBeLessThan(center(bright));
+      }
+    }
   });
 });
