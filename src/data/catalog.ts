@@ -458,7 +458,7 @@ export const SWITCHES: SwitchSpec[] = [
     housingOpacity: 0.55,
     bottomOpacity: 1,
     stemColor: '#D0393A',
-    baseSamplePack: 'cherrymx-red-abs',
+    baseSamplePack: 'cc0-gateron-red',
     dsp: { pitch: 1.07, lowDb: -0.6, midDb: 2.0, highDb: 2.2, clickBar: 0, tactileBump: 0, dampening: 0 },
   },
   {
@@ -481,7 +481,7 @@ export const SWITCHES: SwitchSpec[] = [
     housingOpacity: 0.55,
     bottomOpacity: 1,
     stemColor: '#2B2C30',
-    baseSamplePack: 'cherrymx-black-pbt',
+    baseSamplePack: 'cc0-gateron-black',
     dsp: { pitch: 0.97, lowDb: 2.2, midDb: 1.4, highDb: 0.8, clickBar: 0, tactileBump: 0, dampening: 0 },
   },
   {
@@ -841,7 +841,7 @@ export const SWITCHES: SwitchSpec[] = [
     housingOpacity: 0.62,
     bottomOpacity: 1,
     stemColor: '#7BD64A',
-    baseSamplePack: 'eg-crystal-purple',
+    baseSamplePack: 'cc0-baby-kangaroo',
     dsp: { pitch: 1.06, lowDb: 0.6, midDb: 3.6, highDb: 2.6, clickBar: 0, tactileBump: 0.68, dampening: 0 },
   },
   {
@@ -953,7 +953,7 @@ export const SWITCHES: SwitchSpec[] = [
     housingBottomColor: '#1F2023',
     housingOpacity: 1,
     stemColor: '#EDEDE8',
-    baseSamplePack: 'cherrymx-brown-pbt',
+    baseSamplePack: 'cc0-mx-clear',
     dsp: { pitch: 0.98, lowDb: 1.4, midDb: 1.4, highDb: 0.2, clickBar: 0, tactileBump: 0.45, dampening: 0 },
   },
   {
@@ -1200,7 +1200,7 @@ export const SWITCHES: SwitchSpec[] = [
     housingBottomColor: '#E4E9E8',
     housingOpacity: 0.6,
     stemColor: '#A6E096',
-    baseSamplePack: 'cherrymx-blue-pbt',
+    baseSamplePack: 'cc0-box-jade',
     dsp: { pitch: 1.15, lowDb: -2.4, midDb: 2.2, highDb: 5.2, clickBar: 0.92, tactileBump: 0.48, dampening: 0 },
   },
   {
@@ -1289,7 +1289,7 @@ export const SWITCHES: SwitchSpec[] = [
     housingOpacity: 0.55,
     bottomOpacity: 1,
     stemColor: '#2C7FD0',
-    baseSamplePack: 'cherrymx-blue-pbt',
+    baseSamplePack: 'cc0-gateron-blue',
     dsp: { pitch: 1.06, lowDb: -0.8, midDb: 2.4, highDb: 3.4, clickBar: 0.6, tactileBump: 0.32, dampening: 0 },
   },
   {
@@ -1379,7 +1379,7 @@ export const SWITCHES: SwitchSpec[] = [
     housingBottomColor: '#1F2023',
     housingOpacity: 1,
     stemColor: '#DC6A70',
-    baseSamplePack: 'topre-purple-hybrid-pbt',
+    baseSamplePack: 'cc0-mx-silent',
     dsp: { pitch: 0.85, lowDb: -2.0, midDb: -2.5, highDb: -6.5, clickBar: 0, tactileBump: 0, dampening: 0.72 },
   },
   {

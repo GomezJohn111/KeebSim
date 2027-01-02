@@ -4,7 +4,9 @@ Build a custom mechanical keyboard in 3D and hear how every part changes its sou
 
 ## What you see first
 
-A short introduction (`src/components/Intro.tsx`) that scrolls down into the live keyboard. Shared build links skip it, and More › About KeebSim brings it back. The pre-made builds at the top left are drawn from their own settings (`src/data/presets.ts`).
+A short introduction (`src/components/Intro.tsx`) that ends on the keyboard taken apart, with each layer named. Clicking it closes it up and opens the builder, and the arrow at the top left goes back. Its parts can be clicked to swap them, and the change carries into the build. Shared build links skip it. The pre-made builds at the top left are drawn from their own settings (`src/data/presets.ts`).
+
+The side panel and the sound test's typing area can be hidden. The speech bubble button opens a filled-in GitHub issue for bug reports and suggestions.
 
 ## What you can change
 
@@ -70,6 +72,12 @@ Rebuild the recordings from Mechvibes (needs `ffmpeg`):
 npm run audio:build
 ```
 
+Rebuild the public-domain recordings from Freesound (also needs `ffmpeg`):
+
+```bash
+npm run audio:build:cc0
+```
+
 ## Credits
 
-Switch recordings are from [Mechvibes](https://mechvibes.com), © Hai Nguyen, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [`public/audio/CREDITS.md`](./public/audio/CREDITS.md). Type is Instrument Sans and National Park, both under the SIL Open Font License.
+Switch recordings are from [Mechvibes](https://mechvibes.com), © Hai Nguyen, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and from public-domain (CC0) uploads on [Freesound](https://freesound.org). See [`public/audio/CREDITS.md`](./public/audio/CREDITS.md). Type is Instrument Sans and National Park, both under the SIL Open Font License.

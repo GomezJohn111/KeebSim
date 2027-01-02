@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Play, RotateCcw, Square, X } from 'lucide-react';
+import { Keyboard, Play, RotateCcw, Square, X } from 'lucide-react';
 import { computeAcousticProfile } from '../audio/acousticProfile';
 import { CASE_MATERIALS, getSwitchById, PLATES } from '../data/catalog';
 import { TYPING_PASSAGES } from '../data/passages';
@@ -25,6 +25,8 @@ function SoundTest() {
   const slot = useKeyboardStore((s) => s.abActiveSlot);
   const isAutoPlaying = useKeyboardStore((s) => s.isAutoPlaying);
   const pattern = useKeyboardStore((s) => s.autoPlayPattern);
+  const hidden = useKeyboardStore((s) => s.typingHidden);
+  const setHidden = useKeyboardStore((s) => s.setTypingHidden);
   const { captureAbSnapshot, setAbActiveSlot, clearAbSnapshot } = useKeyboardStore.getState();
 
   const [passageIdx, setPassageIdx] = useState(0);
@@ -48,6 +50,7 @@ function SoundTest() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const s = useKeyboardStore.getState();
+      if (s.typingHidden) return;
       if (s.saveModalOpen || s.creditsModalOpen || s.shortcutsModalOpen) return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
@@ -80,6 +83,18 @@ function SoundTest() {
         </p>
       </div>
 
+      {hidden ? (
+        <div className="panel pointer-events-auto mx-auto flex items-center gap-1 p-2">
+          <Button id="st-autoplay-btn" primary className="w-[84px]" onClick={() => (isAutoPlaying ? stopPlaying() : startPlaying(pattern))}>
+            {isAutoPlaying ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
+            {isAutoPlaying ? 'Stop' : 'Play'}
+          </Button>
+          <Button id="st-show-typing" onClick={() => setHidden(false)}>
+            <Keyboard className="h-3.5 w-3.5" /> Show typing area
+          </Button>
+          <VolumeControl />
+        </div>
+      ) : (
       <div className="panel pointer-events-auto mx-auto w-full max-w-[820px] p-4 md:p-5">
         <div className="flex items-baseline justify-between gap-3 text-[13px] text-muted">
           <Select
@@ -96,6 +111,9 @@ function SoundTest() {
             <IconButton label="Start the passage again" onClick={restart} className="-my-2 -mr-2">
               <RotateCcw className="h-3.5 w-3.5" />
             </IconButton>
+            <Button id="st-hide-typing" className="-my-2" onClick={() => setHidden(true)}>
+              Hide
+            </Button>
           </div>
         </div>
 
@@ -173,6 +191,7 @@ function SoundTest() {
           </p>
         )}
       </div>
+      )}
     </div>
   );
 }

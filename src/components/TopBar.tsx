@@ -1,7 +1,8 @@
-import { MoreHorizontal, Redo2, Undo2 } from 'lucide-react';
+import { ArrowLeft, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Redo2, Undo2 } from 'lucide-react';
 import { useKeyboardStore } from '../store/useKeyboardStore';
 import { CameraPreset } from '../types/keyboard';
 import { BuildPicker } from './BuildPicker';
+import { FeedbackButton, FeedbackItems } from './Feedback';
 import { openSection, SECTIONS, sectionOf } from './navigation';
 import { Button, IconButton, Menu, MenuItem, MenuRule } from './ui';
 
@@ -46,7 +47,19 @@ export function TopBar() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-30 flex h-14 bg-linear-to-b from-stage via-stage/85 to-transparent items-center justify-between gap-2 px-3 md:grid md:grid-cols-[1fr_auto_1fr] md:px-4">
-      <BuildPicker />
+      <div className="flex min-w-0 items-center gap-0.5 justify-self-start">
+        <IconButton id="btn-back" label="Back to the introduction" onClick={() => store().openIntro('end')}>
+          <ArrowLeft className="h-4 w-4" />
+        </IconButton>
+        {building && (
+          <span className="hidden md:flex">
+            <IconButton id="btn-panel" label={sidebarCollapsed ? 'Show the side panel' : 'Hide the side panel'} onClick={() => store().toggleSidebarCollapsed()}>
+              {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            </IconButton>
+          </span>
+        )}
+        <BuildPicker />
+      </div>
 
       <nav aria-label="Keyboard parts" className="hidden items-center md:flex">
         {SECTIONS.map((s) => (
@@ -98,10 +111,14 @@ export function TopBar() {
             }}
           />
           <MenuRule />
+          <div className="md:hidden">
+            <FeedbackItems />
+          </div>
           <MenuItem id="btn-shortcuts" label="Shortcuts" shortcut="?" onClick={() => store().setShortcutsModalOpen(true)} />
           <MenuItem id="btn-about" label="About KeebSim" onClick={() => store().openIntro()} />
           <MenuItem id="btn-credits" label="Credits" onClick={() => store().setCreditsModalOpen(true)} />
         </Menu>
+        <FeedbackButton className="hidden md:block" />
         <Button id="btn-save-share" primary className="ml-1" onClick={() => store().setSaveModalOpen(true)}>
           Share
         </Button>

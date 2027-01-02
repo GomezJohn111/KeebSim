@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import type { SwitchId } from '../types/keyboard';
 import { describe, expect, it } from 'vitest';
-import { computeAcousticProfile } from '../audio/acousticProfile';
+import { computeAcousticProfile, hasOwnRecording } from '../audio/acousticProfile';
 import { getBoardModes, getToneBands, recordedTail, renderStrike } from '../audio/modalSynth';
 import { KEYCAP_MATERIALS, KEYCAP_PROFILES, PLATES, SWITCHES } from '../data/catalog';
 import { BUILD_PRESETS, DEFAULT_CONFIG } from '../data/presets';
@@ -209,5 +209,27 @@ describe('foam', () => {
     expect(eq(with_({}), 290) - eq(with_({ caseFoam: 'silicone' }), 290)).toBeGreaterThan(6);
     expect(eq(with_({ peSwitchPad: true }), 1750) - eq(with_({}), 1750)).toBeGreaterThan(4);
     expect(eq(with_({}), 2600) - eq(with_({ plateFoam: true }), 2600)).toBeGreaterThan(2);
+  });
+});
+
+describe('switches with a recording of their own', () => {
+  const own = SWITCHES.filter(hasOwnRecording);
+
+  it('covers the seven with a public-domain recording, one pack each', () => {
+    expect(own.map((s) => s.id).sort()).toEqual(['baby-kangaroo', 'box-jade', 'gateron-black', 'gateron-blue', 'gateron-red', 'mx-clear', 'silent-red']);
+    expect(new Set(own.map((s) => s.baseSamplePack)).size).toBe(own.length);
+  });
+
+  it('leaves the recording its own pitch and tone, and still lets the parts shape it', () => {
+    for (const s of own) {
+      const config = build({ switch: { ...DEFAULT_CONFIG.switch, id: s.id } });
+      const other = build({ switch: { ...DEFAULT_CONFIG.switch, id: s.id }, plate: 'brass' });
+      const plain = computeAcousticProfile(config, { overOwnRecording: true });
+      // Pitch comes from the parts alone, so it is the same whichever recorded switch is in.
+      const reference = computeAcousticProfile(build({ switch: { ...DEFAULT_CONFIG.switch, id: own[0].id } }), { overOwnRecording: true });
+      expect(plain.pitchMult).toBeCloseTo(reference.pitchMult, 5);
+      expect(getToneBands(config, { overOwnRecording: true })).toHaveLength(getToneBands(config).length - 2);
+      expect(computeAcousticProfile(other, { overOwnRecording: true }).highGainDb).toBeGreaterThan(plain.highGainDb);
+    }
   });
 });

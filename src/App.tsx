@@ -29,6 +29,9 @@ export function App() {
   const accent = useKeyboardStore((s) => s.config.keycaps.colors.accent);
   const config = useKeyboardStore((s) => s.config);
   const introOpen = useKeyboardStore((s) => s.introOpen);
+  // The builder is put together, unseen, while the visitor looks at the last screen of the introduction,
+  // so that opening it is only a matter of showing it
+  const ready = useKeyboardStore((s) => !s.introOpen || s.introView === 'board');
 
   useEffect(() => {
     document.documentElement.classList.toggle('theme-dark', theme === 'dark');
@@ -156,10 +159,9 @@ export function App() {
   return (
     <main className="relative w-full h-full overflow-hidden" style={{ '--build': accent } as CSSProperties}>
       <KeyboardScene />
-      {introOpen ? (
-        <Intro />
-      ) : (
-        <div className="animate-arrive">
+      {introOpen && <Intro />}
+      {ready && (
+        <div className={introOpen ? 'invisible' : 'animate-arrive'}>
           <TopBar />
           <CustomizerPanel />
           <BottomBar />

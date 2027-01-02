@@ -163,11 +163,14 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'keebsim-audio-'));
 try {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const entries = await Promise.all(PACKS.map(async (p) => [p, await buildPack(p, tmp)]));
-  const json = JSON.stringify(Object.fromEntries(entries), null, 2).replace(
+  // Keep the packs that other scripts add.
+  const manifestFile = path.join(OUT_DIR, 'manifest.json');
+  const previous = fs.existsSync(manifestFile) ? JSON.parse(fs.readFileSync(manifestFile, 'utf8')) : {};
+  const json = JSON.stringify({ ...previous, ...Object.fromEntries(entries) }, null, 2).replace(
     /\[\s+([\d.]+),\s+([\d.]+),\s+([\d.]+)\s+\]/g,
     '[$1, $2, $3]'
   );
-  fs.writeFileSync(path.join(OUT_DIR, 'manifest.json'), `${json}\n`);
+  fs.writeFileSync(manifestFile, `${json}\n`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

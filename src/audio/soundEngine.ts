@@ -1,7 +1,7 @@
 import { getSwitchById } from '../data/catalog';
 import { getLayoutGeometry } from '../data/layouts';
 import { AutoPlayPattern, KeyboardConfig, KeyDef } from '../types/keyboard';
-import { computeAcousticProfile } from './acousticProfile';
+import { computeAcousticProfile, hasOwnRecording } from './acousticProfile';
 import { getToneBands, KeySize, keyVoice, recordedTail, renderClick, renderScratch, renderStrike, StrikeKind } from './modalSynth';
 import { getSwitchVoice } from './switchVoice';
 
@@ -421,7 +421,8 @@ class SoundEngine {
     if (!ctx || !this.masterGain || !this.convolver) return;
 
     const sw = getSwitchById(config.switch.id);
-    const profile = computeAcousticProfile(config);
+    const ownRecording = hasOwnRecording(sw);
+    const profile = computeAcousticProfile(config, { overOwnRecording: ownRecording });
     const layout = getLayoutGeometry(config.layout, config.hasKnob);
     const code = keyDef?.code ?? 'KeyA';
     const isSpace = code === 'Space';
@@ -469,7 +470,7 @@ class SoundEngine {
     strokeGain.gain.value = MAKEUP * profile.overallGain * (isDown ? 1 : 0.5) * force;
 
     // Each part leaves its own mark on the recording, which is shared between several switches.
-    const bands = getToneBands(config).map(({ hz, q, db }) => {
+    const bands = getToneBands(config, { overOwnRecording: ownRecording }).map(({ hz, q, db }) => {
       const f = ctx.createBiquadFilter();
       f.type = 'peaking';
       f.frequency.value = Math.min(hz, ctx.sampleRate * 0.45);
@@ -526,7 +527,8 @@ class SoundEngine {
     if (buffer && slice) {
       impact = slice[2] / rate;
       const start = slice[0] + (this.decoderDelay.get(sw.baseSamplePack) ?? 0);
-      const level = (0.64 - warmth * 0.2) * (sw.dsp.dampening > 0.4 ? 0.6 : 1);
+      // The public-domain takes are sharper spikes with less body, so they need lifting to sound as loud.
+      const level = (0.64 - warmth * 0.2) * (sw.dsp.dampening > 0.4 ? 0.6 : 1) * (ownRecording ? 1.5 : 1);
       const gain = this.playBuffer(ctx, buffer, recording, level, now, rate, start, slice[1]);
       const tail = recordedTail(config);
       if (tail < 1) {
@@ -537,17 +539,19 @@ class SoundEngine {
 
     // 2. The board ringing underneath it, lined up with the recorded impact.
     //    Carries the sound alone until the recording has loaded.
-    const strikeGain = (isDown ? 0.8 + warmth * 0.62 : 0.5 + warmth * 0.2) * (buffer ? 1 : 1.8) * (0.9 + Math.random() * 0.2);
+    const strikeGain = (isDown ? 0.8 + warmth * 0.62 : 0.5 + warmth * 0.2) * (buffer ? (ownRecording ? 0.45 : 1) : 1.8) * (0.9 + Math.random() * 0.2);
     this.playBuffer(ctx, this.getStrike(ctx, config, size, kind), strokeGain, strikeGain, now + impact, 0.99 + Math.random() * 0.02);
 
+    // The scratch, click and bump imitate the switch, so they stay out when it was recorded itself.
     const voice = getSwitchVoice(sw);
-    if (isDown) {
+    const imitate = !(ownRecording && buffer);
+    if (isDown && imitate) {
       const grain = this.cachedBuffer(ctx, `scratch_${size}_${this.strikeIdx}`, () => renderScratch(config, ctx.sampleRate, this.strikeIdx + 1));
       this.playBuffer(ctx, grain, strokeGain, 0.5 * (1 - warmth * 0.5), now + Math.max(0, impact - 0.02));
     }
 
     // 3. Click mechanism. Click bars snap both ways; a click jacket only on the way down.
-    if (profile.clickBarGain > 0.05) {
+    if (imitate && profile.clickBarGain > 0.05) {
       const heavy = !voice.jacket;
       if (isDown || heavy) {
         const variant = Math.floor(Math.random() * 3);
@@ -559,7 +563,7 @@ class SoundEngine {
     }
 
     // 4. Tactile bump: the stem leg knocking past the leaf on the way down
-    if (isDown && profile.tactileGain > 0.15) {
+    if (isDown && imitate && profile.tactileGain > 0.15) {
       const bump = this.getStrike(ctx, config, size, 'up');
       this.playBuffer(ctx, bump, strokeGain, profile.tactileGain * 0.34, now + Math.max(0, impact - voice.bumpLead), 1.1);
     }
