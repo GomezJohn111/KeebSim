@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { ArrowDown, Play } from 'lucide-react';
+import { ArrowDown, Play, RefreshCw } from 'lucide-react';
 import { computeAcousticProfile } from '../audio/acousticProfile';
 import { soundEngine } from '../audio/soundEngine';
 import { CASE_FOAMS, CASE_MATERIALS, getSwitchById, KEYCAP_COLORWAYS, KEYCAP_MATERIALS, KEYCAP_PROFILES, PLATES, SWITCHES, WALNUT } from '../data/catalog';
@@ -33,7 +33,7 @@ interface Part {
 }
 
 /** From the top of a keyboard to the bottom, which is the order they stack in. */
-function parts(config: KeyboardConfig, tapped: string | null): Part[] {
+function parts(config: KeyboardConfig, tapped: string | null, open: boolean): Part[] {
   const store = useKeyboardStore.getState;
   const sw = getSwitchById(config.switch.id);
   const plate = PLATES.find((p) => p.id === config.plate) ?? PLATES[0];
@@ -45,7 +45,7 @@ function parts(config: KeyboardConfig, tapped: string | null): Part[] {
       name: 'Keycaps',
       line: `${KEYCAP_PROFILES.length} shapes, ${KEYCAP_MATERIALS.length} materials and ${KEYCAP_COLORWAYS.length} colorways.`,
       now: colorway?.name ?? 'Your own colors',
-      width: '82%',
+      width: '92%',
       art: <CapTrioArt colors={config.keycaps.colors} size="100%" />,
       change: () => store().setColorway(after(KEYCAP_COLORWAYS.map((c) => c.id), config.keycaps.colorwayId, 7)),
     },
@@ -53,10 +53,12 @@ function parts(config: KeyboardConfig, tapped: string | null): Part[] {
       name: 'Switches',
       line: `${SWITCHES.length} of them, linear, tactile, clicky and silent.`,
       now: sw.name,
-      width: '70%',
+      width: '100%',
       art: (
-        <span className="block motion-safe:animate-float">
-          <SwitchArt spec={sw} size="100%" pressed={tapped === 'Switches'} />
+        <span className={`block transition-[scale] duration-500 ease-out ${open ? 'scale-[1.3] md:scale-[1.6]' : 'scale-[1.3] md:scale-[1.75]'}`}>
+          <span className="block motion-safe:animate-float">
+          <SwitchArt spec={sw} size="100%" frame="stage" open={open} pressed={tapped === 'Switches'} />
+          </span>
         </span>
       ),
       change: () => store().setSwitchId(after(SWITCH_CYCLE, config.switch.id)),
@@ -65,7 +67,7 @@ function parts(config: KeyboardConfig, tapped: string | null): Part[] {
       name: 'Plate',
       line: `${PLATES.length} materials, from soft polycarbonate to stiff brass.`,
       now: plate.name,
-      width: '84%',
+      width: '100%',
       art: <PlateArt material={plate.id} color={plate.color} opacity={plate.opacity} size="100%" />,
       change: () => store().setPlate(after(PLATES.map((p) => p.id), config.plate)),
     },
@@ -73,7 +75,7 @@ function parts(config: KeyboardConfig, tapped: string | null): Part[] {
       name: 'Foam',
       line: 'Fill the case and hear what each filling does.',
       now: foam.name,
-      width: '84%',
+      width: '94%',
       art: <FoamArt kind={foam.id} color={foam.color} size="100%" />,
       change: () => store().setCaseFoam(after(CASE_FOAMS.map((f) => f.id), config.mods.caseFoam)),
     },
@@ -81,7 +83,7 @@ function parts(config: KeyboardConfig, tapped: string | null): Part[] {
       name: 'Case',
       line: `${LAYOUT_OPTIONS.length} layouts in ${CASE_MATERIALS.length} materials, walnut among them.`,
       now: body.name,
-      width: '80%',
+      width: '100%',
       art: <CaseArt material={body.id} color={body.id === 'wood' ? WALNUT : config.case.color} size="100%" />,
       change: () => store().setCaseMaterial(after(CASE_MATERIALS.map((m) => m.id), config.case.material)),
     },
@@ -114,6 +116,8 @@ export function Intro() {
   const whole = useRef<HTMLDivElement>(null);
   const apart = useRef<HTMLDivElement>(null);
   const building = useRef(false);
+  const list = useRef<HTMLUListElement>(null);
+  const [active, setActive] = useState(0);
   const timers = useRef<number[]>([]);
   const demo = useRef<number[]>([]);
   const [open, setOpen] = useState(false);
@@ -134,12 +138,16 @@ export function Intro() {
     const look = () => {
       const { scrollTop: y, clientHeight: h } = page;
       const peek = y + h > ending.current!.offsetTop;
-      const introView = y > whole.current!.offsetTop - h * 0.4 ? 'board' : peek ? 'peek' : 'covered';
+      const introView = y > whole.current!.offsetTop - h * 0.4 ? 'board' : peek ? 'peek' : y < h ? 'hero' : 'covered';
+      const introStill = introView === 'hero' && y > h * 0.06;
+      // The part nearest the middle of the screen is the one on show
+      const middle = h * (window.innerWidth < 768 ? 0.72 : 0.5);
+      const at = [...list.current!.children].findIndex((li) => li.getBoundingClientRect().bottom > middle);
+      setActive(at < 0 ? list.current!.children.length - 1 : at);
       const exploded = y > apart.current!.offsetTop - h * 0.4;
       const store = useKeyboardStore.getState();
-      if (peek && store.firstVisit) store.showStarterBoard();
       if (building.current) return;
-      if (store.introView !== introView || store.exploded !== exploded) useKeyboardStore.setState({ introView, exploded });
+      if (store.introView !== introView || store.introStill !== introStill || store.exploded !== exploded) useKeyboardStore.setState({ introView, introStill, exploded });
     };
     look();
     page.addEventListener('scroll', look, { passive: true });
@@ -195,107 +203,113 @@ export function Intro() {
     });
   };
 
-  const spec = getSwitchById(config.switch.id);
-  const heading = 'text-[30px] font-semibold leading-tight tracking-[-0.025em] md:text-[40px]';
-  const bigHeading = 'text-[30px] font-semibold leading-tight tracking-[-0.025em] md:text-[44px]';
+  const shown = parts(config, tapped, open);
+  const heading = 'text-[38px] font-medium leading-[1.02] tracking-[-0.04em] md:text-[64px] xl:text-[80px]';
+  const lead = 'text-[16px] leading-relaxed text-muted md:text-[19px]';
   const layoutName = LAYOUT_OPTIONS.find((l) => l.id === config.layout)?.name;
 
   return (
     <div ref={scroller} tabIndex={-1} className="scroll-thin fixed inset-0 z-40 overflow-y-auto overflow-x-hidden overscroll-none outline-none">
-      <header className={`sticky top-0 z-20 flex h-14 items-center justify-between bg-linear-to-b from-stage via-stage/85 to-transparent px-4 transition-opacity duration-300 md:px-8 ${closing ? 'opacity-0' : ''}`}>
+      <header className={`sticky top-0 z-20 flex h-14 items-center justify-between px-4 transition-opacity duration-300 md:px-12 ${closing ? 'opacity-0' : ''}`}>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-20 backdrop-blur-[10px] [mask-image:linear-gradient(black_40%,transparent)]" />
         <span className="text-[15px] font-semibold tracking-[-0.01em]">KeebSim</span>
         <span className="flex items-center gap-1">
           <FeedbackButton id="btn-intro-feedback" />
-          <Button id="btn-skip-intro" onClick={closeIntro}>
+          <Button id="btn-skip-intro" className="rounded-full! px-4!" onClick={closeIntro}>
             Skip to the keyboard
           </Button>
         </span>
       </header>
 
-      <section className="-mt-14 flex min-h-full items-center bg-stage px-5 py-20 md:px-8">
-        <div className="mx-auto grid w-full max-w-[1080px] items-center gap-10 md:grid-cols-[1.25fr_1fr]">
-          <div>
-            <h1 className="text-[40px] font-semibold leading-[1.04] tracking-[-0.035em] md:text-[54px] lg:text-[68px]">
-              Build a keyboard.
-              <br />
-              Then hear it.
-            </h1>
-            <p className="mt-6 max-w-[44ch] text-[16px] leading-relaxed text-muted md:text-[18px]">
-              KeebSim is a custom mechanical keyboard you put together in your browser. Pick each part, type on it, and listen to what changes.
-            </p>
-            <Button primary className="mt-8 h-10! px-4!" onClick={() => goTo(inside.current)}>
-              See what's inside <ArrowDown className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-          <figure className="mx-auto w-full max-w-[300px] md:max-w-[460px]">
-            <button
-              type="button"
-              aria-label={`Press the ${spec.name} switch and hear it`}
-              aria-pressed={open}
-              onClick={() => {
-                setOpen((v) => !v);
-                playTap('alpha');
-              }}
-              className="flex w-full justify-center rounded-2xl"
-            >
-              <span className="block w-full motion-safe:animate-float">
-                <SwitchArt spec={spec} size="100%" frame="stage" open={open} />
-              </span>
-            </button>
-            <figcaption className="text-center text-[13px] text-subtle">Press the switch to take it apart</figcaption>
-          </figure>
+      {/* The real keyboard is behind this screen, close up */}
+      <section className="relative -mt-14 h-dvh px-5 md:px-12">
+        {/* A shallow depth of field: the far keys soften towards the words */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[62%] backdrop-blur-[7px] [mask-image:linear-gradient(black_62%,transparent)]" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[58%] bg-linear-to-b from-stage from-35% to-transparent" />
+        <div className="relative flex animate-arrive flex-col items-center pt-[12dvh] text-center">
+          <h1 className="text-[46px] font-medium leading-[0.98] tracking-[-0.05em] md:text-[84px] xl:text-[min(112px,12.5dvh)]">
+            Build a keyboard.
+            <br />
+            Then hear it.
+          </h1>
+          <p className={`mt-5 max-w-[64ch] ${lead}`}>
+            <span className="hidden md:inline">Go ahead, type something. </span>Every part you choose changes the sound.
+          </p>
+        </div>
+        <div className="absolute inset-x-0 bottom-8 flex justify-center">
+          <Button primary className="h-12! rounded-full! px-6! text-[15px]!" onClick={() => goTo(inside.current)}>
+            See what's inside <ArrowDown className="h-4 w-4" />
+          </Button>
         </div>
       </section>
 
-      <section ref={inside} className="bg-stage px-5 py-24 md:px-8">
-        <div className="mx-auto max-w-[760px]">
-          <h2 className={`text-center ${heading}`}>Every layer is yours to change</h2>
-          <p className="mx-auto mt-4 max-w-[46ch] text-center text-[15px] text-muted">Click a part to swap it. The keyboard at the end changes with it.</p>
-          <ul className="mt-10 space-y-2">
-            {parts(config, tapped).map((part) => (
-              <li key={part.name}>
-                <button
-                  type="button"
-                  aria-label={`${part.name}, now ${part.now}. Swap it.`}
-                  onClick={() => change(part)}
-                  className="grid w-full cursor-pointer grid-cols-[132px_1fr] items-center gap-4 rounded-2xl p-2 text-left md:grid-cols-[260px_1fr] md:gap-10"
-                >
-                  <span className="flex h-[112px] items-center justify-center md:h-[180px]">
-                    <span className={`flex justify-center transition-transform duration-100 ${tapped === part.name ? 'translate-y-1' : ''}`} style={{ width: part.width }}>
+      <div aria-hidden="true" className="h-40 bg-linear-to-t from-stage to-transparent" />
+      <section ref={inside} className="bg-stage px-5 pt-24 md:px-12 md:pt-32">
+        <div className="mx-auto max-w-[1400px]">
+          <h2 className={`max-w-[12ch] pb-3 ${heading}`}>Every layer is yours to change</h2>
+          <div className="md:grid md:grid-cols-[1.15fr_1fr] md:gap-16">
+            {/* One part at a time, large. It stays put while the names go by. */}
+            <div className="sticky top-0 z-10 flex h-[46dvh] items-center justify-center bg-stage pt-14 md:h-dvh md:bg-transparent md:pt-0">
+              <div className="relative aspect-square h-full max-h-[680px] max-w-full">
+                {/* The same pool of light the keyboard stands in */}
+                <div aria-hidden="true" className="absolute -inset-[18%] hidden bg-[radial-gradient(closest-side,var(--pool),transparent)] md:block" />
+                {shown.map((part, i) => (
+                  <button
+                    key={part.name}
+                    type="button"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    onClick={() => change(part)}
+                    className={`absolute inset-0 flex items-center justify-center transition-[opacity,translate,filter] duration-500 ease-out ${i === active ? '' : `pointer-events-none opacity-0 blur-[6px] ${i < active ? '-translate-y-10' : 'translate-y-10'}`}`}
+                  >
+                    <span className={`flex justify-center transition-transform duration-100 ${tapped === part.name ? 'translate-y-1.5' : ''}`} style={{ width: part.width }}>
                       {part.art}
                     </span>
-                  </span>
-                  <span>
-                    <span className="block text-[18px] font-semibold md:text-[22px]">{part.name}</span>
-                    <span className="mt-1 block max-w-[34ch] text-[14px] text-muted md:text-[15px]">{part.line}</span>
-                    <span className="mt-2 inline-block rounded-lg bg-fill px-2 py-1 text-[12px] font-medium">{part.now}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <ul ref={list} className="md:py-[18dvh]">
+              {shown.map((part, i) => (
+                <li key={part.name} className={`flex min-h-[46dvh] flex-col items-start justify-center transition-opacity duration-500 md:min-h-[64dvh] ${i === active ? '' : 'opacity-20'}`}>
+                  <h3 className="text-[34px] font-medium leading-none tracking-[-0.035em] md:text-[52px]">{part.name}</h3>
+                  <p className={`mt-4 max-w-[30ch] ${lead}`}>{part.line}</p>
+                  <div className="mt-6 flex flex-wrap gap-2">
+                    <Button className="h-10! rounded-full! px-4! text-[14px]!" onClick={() => change(part)}>
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span className="sr-only">Swap {part.name}, now </span>
+                      {part.now}
+                    </Button>
+                    {part.name === 'Switches' && (
+                      <Button className="h-10! rounded-full! px-4! text-[14px]!" onClick={() => setOpen((v) => !v)}>
+                        {open ? 'Close it up' : 'Take it apart'}
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 
-      <section className="bg-stage px-5 py-24 md:px-8">
-        <div className="mx-auto max-w-[1080px]">
-          <h2 className={`text-center ${heading}`}>Same keys, very different sound</h2>
-          <p className="mx-auto mt-4 max-w-[54ch] text-center text-[15px] text-muted">
-            The sound starts from recordings of real switches and is shaped by every part you pick. Play three builds and compare.
-          </p>
-          <div className="mt-12 grid gap-4 md:grid-cols-3">
+      <section className="bg-stage px-5 py-28 md:px-12 md:py-40">
+        <div className="mx-auto max-w-[1400px]">
+          <h2 className={`max-w-[14ch] ${heading}`}>Same keys, very different sound</h2>
+          <p className={`mt-6 max-w-[44ch] ${lead}`}>It starts with recordings of real switches, then every part shapes it. Press one and listen.</p>
+          <div className="mt-16 grid gap-14 md:mt-24 md:grid-cols-3 md:gap-8">
             {SOUNDS.map((s) => (
-              <button key={s.id} type="button" aria-label={`Play ${s.sound}: ${s.tagline}`} onClick={() => play(s)} className="cursor-pointer rounded-2xl p-3 text-left">
+              <button key={s.id} type="button" aria-label={`Play ${s.sound}: ${s.tagline}`} onClick={() => play(s)} className="text-left transition-[scale] duration-150 ease-out active:scale-[0.985]">
                 <span className="block aspect-[19/12] w-full">
                   <BuildArt config={s.config} pressed={playing?.id === s.id ? playing.keys : undefined} />
                 </span>
-                <span className="mt-3 flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-ink text-on-ink">
-                    <Play className="h-3.5 w-3.5 translate-x-px fill-current" />
+                <span className="mt-6 flex items-center gap-4">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink text-on-ink">
+                    <Play className="h-4 w-4 translate-x-px fill-current" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[17px] font-semibold leading-tight">{s.sound}</span>
-                    <span className="block text-[12px] leading-tight text-subtle">{s.tagline}</span>
+                    <span className="block text-[22px] font-medium leading-tight tracking-[-0.02em]">{s.sound}</span>
+                    <span className="mt-1 block text-[14px] leading-tight text-subtle">{s.tagline}</span>
                   </span>
                 </span>
               </button>
@@ -307,21 +321,21 @@ export function Intro() {
       <section ref={ending}>
         {/* The page thins out over the keyboard, then leaves it the whole screen */}
         <div className="h-32 bg-linear-to-b from-stage to-transparent" />
-        <div ref={whole} className="relative flex h-dvh flex-col items-center justify-between px-5 pb-8 pt-16 text-center">
+        <div ref={whole} className="relative flex h-dvh flex-col items-center justify-between px-5 pb-8 pt-20 text-center">
           <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => goTo(apart.current)} className="absolute inset-0 w-full cursor-pointer" />
           <div className="pointer-events-none relative">
-            <h2 className={bigHeading}>And this is yours</h2>
-            <p className="mt-2 text-[15px] text-muted">Your {layoutName} keyboard. Scroll to look inside.</p>
+            <h2 className="text-[34px] font-medium leading-none tracking-[-0.04em] md:text-[60px]">And this is yours</h2>
+            <p className="mt-4 text-[15px] text-muted md:text-[17px]">Your {layoutName} keyboard. Scroll to look inside.</p>
           </div>
-          <Button className="relative h-10! px-4!" onClick={() => goTo(apart.current)}>
+          <Button className="relative h-12! rounded-full! px-6! text-[15px]!" onClick={() => goTo(apart.current)}>
             Look inside <ArrowDown className="h-3.5 w-3.5" />
           </Button>
         </div>
-        <div ref={apart} className="relative flex h-dvh flex-col items-center justify-between px-5 pb-8 pt-16 text-center">
+        <div ref={apart} className="relative flex h-dvh flex-col items-center justify-between px-5 pb-8 pt-20 text-center">
           <button type="button" tabIndex={-1} aria-hidden="true" onClick={build} className="absolute inset-0 w-full cursor-pointer" />
           <div className={`pointer-events-none relative transition-opacity duration-300 ${closing ? 'opacity-0' : ''}`}>
-            <h2 className={bigHeading}>Layer by layer</h2>
-            <p className="mt-2 text-[15px] text-muted">
+            <h2 className="text-[34px] font-medium leading-none tracking-[-0.04em] md:text-[60px]">Layer by layer</h2>
+            <p className="mt-4 text-[15px] text-muted md:text-[17px]">
               <span className="hidden md:inline">Press any key to hear it. </span>Click the keyboard to put it together.
             </p>
           </div>
@@ -330,7 +344,7 @@ export function Intro() {
               <li key={l.label}>{l.label}</li>
             ))}
           </ul>
-          <Button primary className={`relative h-10! px-5! transition-opacity duration-300 ${closing ? 'opacity-0' : ''}`} onClick={build}>
+          <Button primary className={`relative h-12! rounded-full! px-6! text-[15px]! transition-opacity duration-300 ${closing ? 'opacity-0' : ''}`} onClick={build}>
             Start building
           </Button>
         </div>

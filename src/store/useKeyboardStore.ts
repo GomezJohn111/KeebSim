@@ -54,7 +54,9 @@ function getInitialConfig(): KeyboardConfig {
     const fromHash = decodeBuildFromHash(window.location.hash);
     if (fromHash) return fromHash;
   }
-  return structuredClone(DEFAULT_CONFIG);
+  // A first visit starts on a 60% board: the simplest shape, and the one the introduction is framed around
+  const config = structuredClone(DEFAULT_CONFIG);
+  return { ...config, name: config.name.replace(/\d+%/, '60%'), layout: '60', hasKnob: false };
 }
 
 /** The introduction greets a visit. A shared build link goes straight to the board. */
@@ -64,14 +66,12 @@ export interface KeyboardStore {
   introOpen: boolean;
   /** Where the introduction starts: at its first screen, or back at the keyboard it ends on. */
   introFrom: 'top' | 'end';
-  /** How much of the keyboard behind the introduction shows. */
-  introView: 'covered' | 'peek' | 'board';
+  /** How much of the keyboard behind the introduction shows. `hero` is the close-up it opens on. */
+  introView: 'hero' | 'covered' | 'peek' | 'board';
+  /** The close-up holds still while the page slides over it, which keeps the scroll smooth. */
+  introStill: boolean;
   openIntro: (from?: 'top' | 'end') => void;
   closeIntro: () => void;
-  /** True until a new visitor first reaches the builder. */
-  firstVisit: boolean;
-  /** A new visitor's introduction ends on a 60% board, and that is the one they start building. */
-  showStarterBoard: () => void;
   config: KeyboardConfig;
   past: KeyboardConfig[];
   future: KeyboardConfig[];
@@ -215,17 +215,11 @@ function fitKeycapProfile(profile: KeycapProfile, formFactor: FormFactor): Keyca
 export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   introOpen: greet,
   introFrom: 'top',
-  introView: 'covered',
+  introView: 'hero',
+  introStill: false,
   openIntro: (from = 'top') =>
-    set({ introOpen: true, introFrom: from, introView: from === 'end' ? 'board' : 'covered', exploded: from === 'end', uiMode: 'build', hideKeycaps: false, xray: false, cameraPreset: 'studio', paintMode: false }),
-  closeIntro: () => set({ introOpen: false, introView: 'covered', exploded: false, firstVisit: false }),
-  firstVisit: greet,
-  showStarterBoard: () => {
-    const { config } = get();
-    if (config.layout === '60') return;
-    // Not an edit of the visitor's, so it leaves no undo step
-    set({ config: { ...config, name: config.name.replace(/\d+%/, '60%'), layout: '60', hasKnob: false, keycaps: { ...config.keycaps, perKeyColors: {} } } });
-  },
+    set({ introOpen: true, introFrom: from, introView: from === 'end' ? 'board' : 'hero', introStill: false, exploded: from === 'end', uiMode: 'build', hideKeycaps: false, xray: false, cameraPreset: 'studio', paintMode: false }),
+  closeIntro: () => set({ introOpen: false, introView: 'covered', introStill: false, exploded: false }),
   config: getInitialConfig(),
   past: [],
   future: [],

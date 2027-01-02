@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -22,8 +22,49 @@ const LENS = Math.tan(THREE.MathUtils.degToRad(16)) / Math.tan(THREE.MathUtils.d
 
 export const STAGE_COLOR = { light: '#E9EAEC', dark: '#1A1B1E' } as const;
 
+/** A pool of light behind the board instead of one flat tone. Centre, then edge. */
+const BACKDROP = { light: ['#F2F3F4', '#DDDFE3'], dark: ['#25272B', '#131417'] } as const;
+
+function Backdrop({ theme }: { theme: 'light' | 'dark' }) {
+  const scene = useThree((s) => s.scene);
+  const texture = useMemo(() => {
+    const size = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext('2d')!;
+    const [centre, edge] = BACKDROP[theme];
+    const pool = g.createRadialGradient(size * 0.5, size * 0.34, 0, size * 0.5, size * 0.34, size * 0.82);
+    pool.addColorStop(0, centre);
+    pool.addColorStop(0.45, STAGE_COLOR[theme]);
+    pool.addColorStop(1, edge);
+    g.fillStyle = pool;
+    g.fillRect(0, 0, size, size);
+    // A level of noise, so the slow fade doesn't show steps
+    const px = g.getImageData(0, 0, size, size);
+    for (let i = 0; i < px.data.length; i += 4) {
+      const n = Math.random() * 2 - 1;
+      for (let c = 0; c < 3; c++) px.data[i + c] += n;
+    }
+    g.putImageData(px, 0, 0);
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, [theme]);
+  useLayoutEffect(() => {
+    scene.background = texture;
+    return () => {
+      scene.background = null;
+      texture.dispose();
+    };
+  }, [scene, texture]);
+  return null;
+}
+
 /** What the customizer covers on the left: 328px panel plus its margin. */
 const PANEL_WIDTH = 344;
+
+const HERO_LOOK = new THREE.Vector3(-0.6, 0.7, 0.9);
+const HERO_DRIFT = new THREE.Vector3(-1.6, 1.1, 2.2);
 
 function CameraController({
   totalWidth,
@@ -31,6 +72,7 @@ function CameraController({
   uiMode,
   sidebarCollapsed,
   introOpen,
+  hero,
   sheetOpen,
   typingHidden,
   cameraPreset,
@@ -41,6 +83,7 @@ function CameraController({
   uiMode: 'build' | 'soundtest';
   sidebarCollapsed: boolean;
   introOpen: boolean;
+  hero: boolean;
   sheetOpen: boolean;
   typingHidden: boolean;
   cameraPreset: CameraPreset;
@@ -54,6 +97,7 @@ function CameraController({
   const shiftNow = useRef<[number, number] | null>(null);
   const userInteracted = useRef(false);
   const initializedRef = useRef(false);
+  const wasHero = useRef<boolean | null>(null);
 
   useEffect(() => {
     if (size.width === 0 || size.height === 0) return;
@@ -79,7 +123,13 @@ function CameraController({
 
     const widthScale = Math.max(1.0, totalWidth / 15.5);
 
-    if (cameraPreset === 'top') {
+    if (hero) {
+      // Low and close, so the keys run off the screen and the far ones fall out of focus
+      const d = isNarrow ? 17 : 14.5;
+      targetPos.current.set(HERO_LOOK.x - d * 0.3, HERO_LOOK.y + d * 0.42, HERO_LOOK.z + d * 0.86);
+      targetLook.current.copy(HERO_LOOK);
+      viewShift.current = [0, size.height * (isNarrow ? -0.2 : -0.27)];
+    } else if (cameraPreset === 'top') {
       const topDist = Math.max(18 * LENS * widthScale, distFromWidth * 0.98);
       targetPos.current.set(0, topDist, 0.6);
       targetLook.current.set(0, 0.2, 0);
@@ -109,12 +159,21 @@ function CameraController({
 
     if (!initializedRef.current && controlsRef.current) {
       initializedRef.current = true;
-      camera.position.copy(targetPos.current);
+      // The close-up settles into place as the page opens
+      camera.position.copy(targetPos.current).addScaledVector(HERO_DRIFT, hero ? 1 : 0);
       controlsRef.current.target.copy(targetLook.current);
       controlsRef.current.update();
     }
+    // Between the close-up and the rest of the introduction the board is out of sight, so the camera cuts
+    if (introOpen && wasHero.current !== null && wasHero.current !== hero && controlsRef.current) {
+      camera.position.copy(targetPos.current);
+      controlsRef.current.target.copy(targetLook.current);
+      shiftNow.current = [viewShift.current[0], viewShift.current[1]];
+      controlsRef.current.update();
+    }
+    wasHero.current = hero;
     userInteracted.current = false;
-  }, [totalWidth, exploded, introOpen, uiMode, sidebarCollapsed, sheetOpen, typingHidden, cameraPreset, resetTick, size.width, size.height, camera]);
+  }, [totalWidth, exploded, introOpen, hero, uiMode, sidebarCollapsed, sheetOpen, typingHidden, cameraPreset, resetTick, size.width, size.height, camera]);
 
   useFrame((_, delta) => {
     const [tx, ty] = viewShift.current;
@@ -129,7 +188,7 @@ function CameraController({
     shiftNow.current = [nx, ny];
 
     if (userInteracted.current || !controlsRef.current) return;
-    const k = 1 - Math.exp(-5.8 * Math.min(delta, 0.05));
+    const k = 1 - Math.exp(-(hero ? 1.6 : 5.8) * Math.min(delta, 0.05));
     camera.position.lerp(targetPos.current, k);
     controlsRef.current.target.lerp(targetLook.current, k);
     controlsRef.current.update();
@@ -204,6 +263,7 @@ function KeyboardAssembly() {
         uiMode={uiMode}
         sidebarCollapsed={sidebarCollapsed}
         introOpen={introOpen}
+        hero={introOpen && introView === 'hero'}
         sheetOpen={sheetOpen}
         typingHidden={typingHidden}
         cameraPreset={cameraPreset}
@@ -294,9 +354,9 @@ function KeyboardAssembly() {
 export function KeyboardScene() {
   const theme = useKeyboardStore((s) => s.theme);
   const isDark = theme === 'dark';
-  const bg = STAGE_COLOR[theme];
   // While the introduction hides the board there is nothing to draw, and drawing it makes scrolling stutter
   const hidden = useKeyboardStore((s) => s.introOpen && s.introView === 'covered');
+  const still = useKeyboardStore((s) => s.introOpen && s.introStill);
 
   return (
     <div
@@ -304,7 +364,7 @@ export function KeyboardScene() {
       tabIndex={-1}
     >
       <Canvas
-        frameloop={hidden ? 'demand' : 'always'}
+        frameloop={still ? 'never' : hidden ? 'demand' : 'always'}
         shadows
         dpr={[1, 2]}
         tabIndex={-1}
@@ -317,7 +377,7 @@ export function KeyboardScene() {
           toneMappingExposure: 1,
         }}
       >
-        <color attach="background" args={[bg]} />
+        <Backdrop theme={theme} />
 
         {/* One large soft key light from behind, a weak fill, and reflections from softboxes */}
         <directionalLight
@@ -333,7 +393,7 @@ export function KeyboardScene() {
           shadow-bias={-0.0003}
           shadow-normalBias={0.03}
         />
-        <directionalLight position={[9, 9, 12]} intensity={isDark ? 0.35 : 0.55} />
+        <directionalLight position={[9, 9, 12]} intensity={isDark ? 0.35 : 0.8} />
 
         <Environment key={theme} resolution={256} frames={1} environmentIntensity={isDark ? 0.62 : 0.8}>
           <color attach="background" args={[isDark ? '#2A2C31' : '#B9BCC2']} />
