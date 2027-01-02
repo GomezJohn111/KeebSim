@@ -2,6 +2,10 @@
 
 Build a custom mechanical keyboard in 3D and hear how every part changes its sound. Runs entirely in the browser. Built with React, TypeScript, React Three Fiber, Tailwind CSS, Zustand and the Web Audio API.
 
+## What you see first
+
+A short introduction (`src/components/Intro.tsx`) that scrolls down into the live keyboard. Shared build links skip it, and More › About KeebSim brings it back. The pre-made builds at the top left are drawn from their own settings (`src/data/presets.ts`).
+
 ## What you can change
 
 - **Layout:** 12 layouts from a number pad to full size, including Alice and two splits, in full height or low profile.

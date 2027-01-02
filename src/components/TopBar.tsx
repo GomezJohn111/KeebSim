@@ -99,6 +99,7 @@ export function TopBar() {
           />
           <MenuRule />
           <MenuItem id="btn-shortcuts" label="Shortcuts" shortcut="?" onClick={() => store().setShortcutsModalOpen(true)} />
+          <MenuItem id="btn-about" label="About KeebSim" onClick={() => store().openIntro()} />
           <MenuItem id="btn-credits" label="Credits" onClick={() => store().setCreditsModalOpen(true)} />
         </Menu>
         <Button id="btn-save-share" primary className="ml-1" onClick={() => store().setSaveModalOpen(true)}>

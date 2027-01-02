@@ -30,6 +30,7 @@ function CameraController({
   exploded,
   uiMode,
   sidebarCollapsed,
+  introOpen,
   sheetOpen,
   cameraPreset,
   resetTick,
@@ -38,6 +39,7 @@ function CameraController({
   exploded: boolean;
   uiMode: 'build' | 'soundtest';
   sidebarCollapsed: boolean;
+  introOpen: boolean;
   sheetOpen: boolean;
   cameraPreset: CameraPreset;
   resetTick: number;
@@ -63,9 +65,14 @@ function CameraController({
     const covered = showSidebar ? PANEL_WIDTH : 0;
     const usableFraction = ((size.width - covered) / size.width) * (isNarrow ? 0.9 : uiMode === 'soundtest' ? 0.66 : 0.86);
     // Slide the picture, not the camera, so the board sits centred in the space the panel leaves
-    viewShift.current = [-covered / 2, isNarrow && uiMode === 'build' && sheetOpen ? size.height * 0.25 : uiMode === 'soundtest' ? size.height * 0.055 : 0];
+    viewShift.current = [
+      -covered / 2,
+      introOpen ? (exploded ? -size.height * 0.07 : 0) : isNarrow && uiMode === 'build' && sheetOpen ? size.height * 0.25 : uiMode === 'soundtest' ? size.height * 0.055 : 0,
+    ];
     const neededHalfW = ((totalWidth + (exploded ? 5.6 : 1.8)) / 2) / usableFraction;
-    const distFromWidth = neededHalfW / hFovHalfTan;
+    // The introduction writes above the board, so the taken-apart view stands further back and lower
+    const room = introOpen && exploded ? 1.3 : 1;
+    const distFromWidth = (neededHalfW / hFovHalfTan) * room;
 
     const widthScale = Math.max(1.0, totalWidth / 15.5);
 
@@ -87,7 +94,7 @@ function CameraController({
       targetPos.current.set(0, d * 0.72, d * 0.69);
       targetLook.current.set(0, 0.22, -0.1);
     } else if (exploded) {
-      const d = Math.max(20.5 * LENS * widthScale, distFromWidth * 1.05);
+      const d = Math.max(20.5 * LENS * widthScale * room, distFromWidth * 1.05);
       targetPos.current.set(d * 0.36, d * 0.56, d * 0.84);
       targetLook.current.set(0.8, 2.35, 0);
     } else {
@@ -103,7 +110,7 @@ function CameraController({
       controlsRef.current.update();
     }
     userInteracted.current = false;
-  }, [totalWidth, exploded, uiMode, sidebarCollapsed, sheetOpen, cameraPreset, resetTick, size.width, size.height, camera]);
+  }, [totalWidth, exploded, introOpen, uiMode, sidebarCollapsed, sheetOpen, cameraPreset, resetTick, size.width, size.height, camera]);
 
   useFrame((_, delta) => {
     const [tx, ty] = viewShift.current;
@@ -159,7 +166,9 @@ function KeyboardAssembly() {
   const theme = useKeyboardStore((s) => s.theme);
   const cameraPreset = useKeyboardStore((s) => s.cameraPreset);
   const cameraResetTick = useKeyboardStore((s) => s.cameraResetTick);
-  const sidebarCollapsed = useKeyboardStore((s) => s.sidebarCollapsed);
+  // With the introduction up there is no side panel to make room for
+  const introOpen = useKeyboardStore((s) => s.introOpen);
+  const sidebarCollapsed = useKeyboardStore((s) => s.sidebarCollapsed) || introOpen;
   const sheetOpen = useKeyboardStore((s) => s.mobileDrawerOpen);
 
   const layout = useMemo(
@@ -172,7 +181,7 @@ function KeyboardAssembly() {
     [exploded, uiMode, activeTab]
   );
 
-  const showLabels = exploded && uiMode === 'build';
+  const showLabels = exploded && uiMode === 'build' && !introOpen;
   const badgeClass =
     theme === 'dark'
       ? 'text-[#C6C8CD]'
@@ -185,6 +194,7 @@ function KeyboardAssembly() {
         exploded={exploded}
         uiMode={uiMode}
         sidebarCollapsed={sidebarCollapsed}
+        introOpen={introOpen}
         sheetOpen={sheetOpen}
         cameraPreset={cameraPreset}
         resetTick={cameraResetTick}

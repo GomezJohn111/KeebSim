@@ -3,6 +3,7 @@ import { soundEngine } from './audio/soundEngine';
 import { BottomBar } from './components/BottomBar';
 import { CreditsModal } from './components/CreditsModal';
 import { CustomizerPanel } from './components/CustomizerPanel';
+import { Intro } from './components/Intro';
 import { SaveShareModal } from './components/SaveShareModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { SoundTestOverlay } from './components/SoundTestOverlay';
@@ -27,6 +28,7 @@ export function App() {
   const switchId = useKeyboardStore((s) => s.config.switch.id);
   const accent = useKeyboardStore((s) => s.config.keycaps.colors.accent);
   const config = useKeyboardStore((s) => s.config);
+  const introOpen = useKeyboardStore((s) => s.introOpen);
 
   useEffect(() => {
     document.documentElement.classList.toggle('theme-dark', theme === 'dark');
@@ -93,7 +95,7 @@ export function App() {
       if (state.saveModalOpen || state.creditsModalOpen || state.shortcutsModalOpen) return;
 
       // Build-mode convenience shortcuts (never interfere with Sound Test typing!)
-      if (state.uiMode === 'build' && !e.repeat) {
+      if (state.uiMode === 'build' && !state.introOpen && !e.repeat) {
         if (e.key === '?') {
           state.setShortcutsModalOpen(true);
           return;
@@ -154,10 +156,16 @@ export function App() {
   return (
     <main className="relative w-full h-full overflow-hidden" style={{ '--build': accent } as CSSProperties}>
       <KeyboardScene />
-      <TopBar />
-      <CustomizerPanel />
-      <BottomBar />
-      <SoundTestOverlay />
+      {introOpen ? (
+        <Intro />
+      ) : (
+        <div className="animate-arrive">
+          <TopBar />
+          <CustomizerPanel />
+          <BottomBar />
+          <SoundTestOverlay />
+        </div>
+      )}
       <SaveShareModal />
       <CreditsModal />
       <ShortcutsModal />

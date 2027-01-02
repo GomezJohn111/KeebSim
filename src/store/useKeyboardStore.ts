@@ -57,7 +57,13 @@ function getInitialConfig(): KeyboardConfig {
   return structuredClone(DEFAULT_CONFIG);
 }
 
+/** The introduction greets a visit. A shared build link goes straight to the board. */
+const greet = typeof window !== 'undefined' && !window.location.hash.startsWith('#build=');
+
 export interface KeyboardStore {
+  introOpen: boolean;
+  openIntro: () => void;
+  closeIntro: () => void;
   config: KeyboardConfig;
   past: KeyboardConfig[];
   future: KeyboardConfig[];
@@ -196,13 +202,16 @@ function fitKeycapProfile(profile: KeycapProfile, formFactor: FormFactor): Keyca
 }
 
 export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
+  introOpen: greet,
+  openIntro: () => set({ introOpen: true, exploded: true, uiMode: 'build', hideKeycaps: false, xray: false, cameraPreset: 'studio', paintMode: false }),
+  closeIntro: () => set({ introOpen: false, exploded: false }),
   config: getInitialConfig(),
   past: [],
   future: [],
   uiMode: 'build',
   activeTab: 'switches',
   theme: 'light',
-  exploded: false,
+  exploded: greet,
   xray: false,
   hideKeycaps: false,
   volume: 0.8,
