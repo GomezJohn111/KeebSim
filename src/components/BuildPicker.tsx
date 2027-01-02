@@ -16,10 +16,10 @@ export function BuildPicker() {
       id="btn-presets"
       label="Choose a build"
       width={720}
-      className="min-w-0 justify-self-start"
+      className="min-w-0"
       button={
         <>
-          <span className="max-w-[104px] truncate text-[14px] font-semibold text-ink md:max-w-[120px] lg:max-w-[200px]">{name || 'KeebSim'}</span>
+          <span className="max-w-[56px] truncate text-[14px] font-semibold text-ink sm:max-w-[104px] md:max-w-[64px] lg:max-w-[140px] xl:max-w-[200px]">{name || 'KeebSim'}</span>
           <ChevronDown className="h-3.5 w-3.5 shrink-0" />
         </>
       }

@@ -14,6 +14,12 @@
   --color-subtle: var(--text-subtle);
   --color-build: var(--build);
   --animate-arrive: arrive 0.5s ease-out;
+  --animate-float: float 6s ease-in-out infinite;
+  @keyframes float {
+    50% {
+      transform: translateY(-8px);
+    }
+  }
   @keyframes arrive {
     from {
       opacity: 0;

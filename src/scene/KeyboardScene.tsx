@@ -3,10 +3,10 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
-import { CASE_FOAMS, PLATES } from '../data/catalog';
 import { getLayoutGeometry } from '../data/layouts';
 import { useKeyboardStore } from '../store/useKeyboardStore';
 import { CameraPreset } from '../types/keyboard';
+import { layerNames } from './layerNames';
 import { computeLayerOffsets } from './layerOffsets';
 import { CaseLayer } from './layers/CaseLayer';
 import { DeskmatLayer } from './layers/DeskmatLayer';
@@ -32,6 +32,7 @@ function CameraController({
   sidebarCollapsed,
   introOpen,
   sheetOpen,
+  typingHidden,
   cameraPreset,
   resetTick,
 }: {
@@ -41,6 +42,7 @@ function CameraController({
   sidebarCollapsed: boolean;
   introOpen: boolean;
   sheetOpen: boolean;
+  typingHidden: boolean;
   cameraPreset: CameraPreset;
   resetTick: number;
 }) {
@@ -57,17 +59,18 @@ function CameraController({
     if (size.width === 0 || size.height === 0) return;
     const aspect = size.width / Math.max(1, size.height);
     const isNarrow = size.width < 768;
+    const typing = uiMode === 'soundtest' && !typingHidden;
     const showSidebar = uiMode === 'build' && !isNarrow && !sidebarCollapsed;
     const vFovRad = THREE.MathUtils.degToRad(FOV);
     const hFovHalfTan = Math.tan(vFovRad / 2) * Math.max(0.35, aspect);
 
     // Compute exact distance required for full keyboard width (with generous side margin)
     const covered = showSidebar ? PANEL_WIDTH : 0;
-    const usableFraction = ((size.width - covered) / size.width) * (isNarrow ? 0.9 : uiMode === 'soundtest' ? 0.66 : 0.86);
+    const usableFraction = ((size.width - covered) / size.width) * (isNarrow ? 0.9 : typing ? 0.66 : 0.86);
     // Slide the picture, not the camera, so the board sits centred in the space the panel leaves
     viewShift.current = [
       -covered / 2,
-      introOpen ? (exploded ? -size.height * 0.07 : 0) : isNarrow && uiMode === 'build' && sheetOpen ? size.height * 0.25 : uiMode === 'soundtest' ? size.height * 0.055 : 0,
+      introOpen ? (exploded ? size.height * (isNarrow ? 0.1 : -0.07) : 0) : isNarrow && uiMode === 'build' && sheetOpen ? size.height * 0.25 : typing ? size.height * 0.055 : 0,
     ];
     const neededHalfW = ((totalWidth + (exploded ? 5.6 : 1.8)) / 2) / usableFraction;
     // The introduction writes above the board, so the taken-apart view stands further back and lower
@@ -90,7 +93,8 @@ function CameraController({
       targetPos.current.set(0, -5.5 * LENS, Math.max(16 * LENS * widthScale, distFromWidth));
       targetLook.current.set(0, -0.4, 0);
     } else if (uiMode === 'soundtest') {
-      const d = Math.max(16.2 * LENS * widthScale, distFromWidth);
+      // With the typing area put away the board can come closer
+      const d = Math.max((typingHidden ? 14 : 16.2) * LENS * widthScale, distFromWidth);
       targetPos.current.set(0, d * 0.72, d * 0.69);
       targetLook.current.set(0, 0.22, -0.1);
     } else if (exploded) {
@@ -110,7 +114,7 @@ function CameraController({
       controlsRef.current.update();
     }
     userInteracted.current = false;
-  }, [totalWidth, exploded, introOpen, uiMode, sidebarCollapsed, sheetOpen, cameraPreset, resetTick, size.width, size.height, camera]);
+  }, [totalWidth, exploded, introOpen, uiMode, sidebarCollapsed, sheetOpen, typingHidden, cameraPreset, resetTick, size.width, size.height, camera]);
 
   useFrame((_, delta) => {
     const [tx, ty] = viewShift.current;
@@ -168,6 +172,8 @@ function KeyboardAssembly() {
   const cameraResetTick = useKeyboardStore((s) => s.cameraResetTick);
   // With the introduction up there is no side panel to make room for
   const introOpen = useKeyboardStore((s) => s.introOpen);
+  const introView = useKeyboardStore((s) => s.introView);
+  const typingHidden = useKeyboardStore((s) => s.typingHidden);
   const sidebarCollapsed = useKeyboardStore((s) => s.sidebarCollapsed) || introOpen;
   const sheetOpen = useKeyboardStore((s) => s.mobileDrawerOpen);
 
@@ -181,7 +187,10 @@ function KeyboardAssembly() {
     [exploded, uiMode, activeTab]
   );
 
-  const showLabels = exploded && uiMode === 'build' && !introOpen;
+  // In the introduction the names wait until the keyboard has the screen to itself
+  // A phone has no room beside the board, so the introduction lists them instead
+  const narrow = useThree((s) => s.size.width < 768);
+  const showLabels = exploded && uiMode === 'build' && (!introOpen || (introView === 'board' && !narrow));
   const badgeClass =
     theme === 'dark'
       ? 'text-[#C6C8CD]'
@@ -196,6 +205,7 @@ function KeyboardAssembly() {
         sidebarCollapsed={sidebarCollapsed}
         introOpen={introOpen}
         sheetOpen={sheetOpen}
+        typingHidden={typingHidden}
         cameraPreset={cameraPreset}
         resetTick={cameraResetTick}
       />
@@ -259,22 +269,7 @@ function KeyboardAssembly() {
 
         {showLabels && (
           <>
-            {[
-              { y: offsets.keycaps + 0.9, label: 'Keycaps' },
-              { y: offsets.caseTop + 0.6, label: 'Top case' },
-              { y: offsets.switches + 0.6, label: 'Switches and stabilizers' },
-              { y: offsets.plate + 0.4, label: `${PLATES.find((p) => p.id === config.plate)?.name.replace(/ \(.*\)/, '')} plate` },
-              config.mods.plateFoam ? { y: offsets.plateFoam + 0.28, label: 'Plate foam' } : null,
-              config.mods.peSwitchPad ? { y: offsets.pePad + 0.22, label: 'PE switch pad' } : null,
-              config.mods.tapeModLayers > 0
-                ? { y: offsets.tapeMod + 0.1, label: config.mods.tapeModLayers === 1 ? '1 layer of tape' : `${config.mods.tapeModLayers} layers of tape` }
-                : null,
-              config.mods.caseFoam !== 'none'
-                ? { y: offsets.caseFoam, label: `${CASE_FOAMS.find((f) => f.id === config.mods.caseFoam)?.shortName} case foam` }
-                : null,
-              { y: offsets.caseBottom - 0.15, label: 'Bottom case' },
-            ]
-              .filter((x): x is { y: number; label: string } => Boolean(x))
+            {layerNames(config, offsets)
               .map((item) => (
                 <Html
                   key={item.label}
@@ -300,6 +295,8 @@ export function KeyboardScene() {
   const theme = useKeyboardStore((s) => s.theme);
   const isDark = theme === 'dark';
   const bg = STAGE_COLOR[theme];
+  // While the introduction hides the board there is nothing to draw, and drawing it makes scrolling stutter
+  const hidden = useKeyboardStore((s) => s.introOpen && s.introView === 'covered');
 
   return (
     <div
@@ -307,6 +304,7 @@ export function KeyboardScene() {
       tabIndex={-1}
     >
       <Canvas
+        frameloop={hidden ? 'demand' : 'always'}
         shadows
         dpr={[1, 2]}
         tabIndex={-1}

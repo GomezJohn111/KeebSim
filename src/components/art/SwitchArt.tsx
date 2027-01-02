@@ -177,7 +177,8 @@ export function SwitchArt({
   const roof = capH + 0.9;
   const post = roof + (shape === 'choc' ? 1.9 : low ? 2.2 : 3.9);
   const travel = low ? 1.3 : 3;
-  const lift = open ? { spring: 3.4, stem: 9.5, film: 19, top: 22 } : { spring: 0, stem: 0, film: 0, top: 0 };
+  // Far enough apart that no part is drawn across the one below it
+  const lift = open ? { spring: 3.4, stem: 9.5, film: 22, top: 29 } : { spring: 0, stem: 0, film: 0, top: 0 };
   const shift = (y: number) => ({
     transform: `translateY(${-y * 0.92}px)`,
     transition: 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -211,7 +212,7 @@ export function SwitchArt({
   const aboveWell = `M${left} -60L${near.map((p) => `${p[0]} ${p[1]}`).join('L')}L${right} -60Z`;
 
   return (
-    <Art size={size} box={frame === 'stage' ? [-30, -30, 60, 50] : low ? [-16, -15, 32, 27] : [-16, -17.5, 32, 32]}>
+    <Art size={size} box={frame === 'stage' ? [-30, -38, 60, 58] : low ? [-16, -15, 32, 27] : [-16, -17.5, 32, 32]}>
       <g style={zoom}>
       <Shadow w={15} d={15} y={-baseH - (low ? 1.4 : 2.6)} />
 

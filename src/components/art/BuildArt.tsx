@@ -9,7 +9,7 @@ import { onPlane, project, Pt, tone } from './iso';
 const deg = (rad: number) => (-rad * 180) / Math.PI;
 
 /** A whole build in miniature: its own layout, case and keycap colors, on the parts' drawing angle. */
-export function BuildArt({ config }: { config: KeyboardConfig }) {
+export function BuildArt({ config, pressed }: { config: KeyboardConfig; pressed?: ReadonlySet<string> }) {
   const { shells, keys, knobs, box } = useMemo(() => {
     const geo = getLayoutGeometry(config.layout, config.hasKnob);
     const pad = 0.42;
@@ -69,11 +69,16 @@ export function BuildArt({ config }: { config: KeyboardConfig }) {
           <rect x={-k.width / 2 + inset} y={-k.height / 2 + inset} width={k.width - inset * 2} height={k.height - inset * 2} rx={0.16} fill={fill} />
         );
         const at = `translate(${t.x} ${t.z}) rotate(${deg(t.rotY)})`;
+        const down = pressed?.has(k.code);
+        const face = down ? tone(color, -0.3) : color;
         return (
           <g key={k.code}>
             <g transform={`${onPlane(0.22)} ${at}`}>{cap(0.04, tone(color, -0.38))}</g>
-            <g transform={`${onPlane(capTop * 0.65)} ${at}`}>{cap(0.07, tone(color, -0.24))}</g>
-            <g transform={`${onPlane(capTop)} ${at}`}>{cap(0.14, color)}</g>
+            {/* The cap sinks towards the case while its key is down */}
+            <g style={{ transform: down ? 'translateY(0.42px)' : undefined, transition: 'transform 60ms ease-out' }}>
+              <g transform={`${onPlane(capTop * 0.65)} ${at}`}>{cap(0.07, tone(face, -0.24))}</g>
+              <g transform={`${onPlane(capTop)} ${at}`}>{cap(0.14, face)}</g>
+            </g>
           </g>
         );
       })}

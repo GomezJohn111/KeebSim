@@ -62,7 +62,11 @@ const greet = typeof window !== 'undefined' && !window.location.hash.startsWith(
 
 export interface KeyboardStore {
   introOpen: boolean;
-  openIntro: () => void;
+  /** Where the introduction starts: at its first screen, or back at the keyboard it ends on. */
+  introFrom: 'top' | 'end';
+  /** How much of the keyboard behind the introduction shows. */
+  introView: 'covered' | 'peek' | 'board';
+  openIntro: (from?: 'top' | 'end') => void;
   closeIntro: () => void;
   config: KeyboardConfig;
   past: KeyboardConfig[];
@@ -83,6 +87,9 @@ export interface KeyboardStore {
   cameraResetTick: number;
   sidebarCollapsed: boolean;
   mobileDrawerOpen: boolean;
+  /** The sound test's passage and scores, put away so the board has the screen. */
+  typingHidden: boolean;
+  setTypingHidden: (hidden: boolean) => void;
   autoPlayPattern: AutoPlayPattern;
 
   // Modals
@@ -203,8 +210,11 @@ function fitKeycapProfile(profile: KeycapProfile, formFactor: FormFactor): Keyca
 
 export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   introOpen: greet,
-  openIntro: () => set({ introOpen: true, exploded: true, uiMode: 'build', hideKeycaps: false, xray: false, cameraPreset: 'studio', paintMode: false }),
-  closeIntro: () => set({ introOpen: false, exploded: false }),
+  introFrom: 'top',
+  introView: 'covered',
+  openIntro: (from = 'top') =>
+    set({ introOpen: true, introFrom: from, introView: from === 'end' ? 'board' : 'covered', exploded: true, uiMode: 'build', hideKeycaps: false, xray: false, cameraPreset: 'studio', paintMode: false }),
+  closeIntro: () => set({ introOpen: false, introView: 'covered', exploded: false }),
   config: getInitialConfig(),
   past: [],
   future: [],
@@ -223,6 +233,8 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   cameraResetTick: 0,
   sidebarCollapsed: false,
   mobileDrawerOpen: false,
+  typingHidden: false,
+  setTypingHidden: (typingHidden) => set({ typingHidden }),
   autoPlayPattern: 'cadence',
   saveModalOpen: false,
   creditsModalOpen: false,

@@ -4,7 +4,9 @@ Build a custom mechanical keyboard in 3D and hear how every part changes its sou
 
 ## What you see first
 
-A short introduction (`src/components/Intro.tsx`) that scrolls down into the live keyboard. Shared build links skip it, and More › About KeebSim brings it back. The pre-made builds at the top left are drawn from their own settings (`src/data/presets.ts`).
+A short introduction (`src/components/Intro.tsx`) that ends on the keyboard taken apart, with each layer named. Clicking it closes it up and opens the builder, and the arrow at the top left goes back. Its parts can be clicked to swap them, and the change carries into the build. Shared build links skip it. The pre-made builds at the top left are drawn from their own settings (`src/data/presets.ts`).
+
+The side panel and the sound test's typing area can be hidden. The speech bubble button opens a filled-in GitHub issue for bug reports and suggestions.
 
 ## What you can change
 
