@@ -86,13 +86,25 @@ export type SwitchId =
   | 'mx-green'
   | 'choc-red'
   | 'choc-brown'
-  | 'choc-white';
+  | 'choc-white'
+  | 'gateron-yellow'
+  | 'box-black'
+  | 'gold-pink'
+  | 'gateron-brown'
+  | 'box-brown'
+  | 'gateron-blue'
+  | 'mx-silent-black'
+  | 'choc-pink'
+  | 'choc-navy'
+  | 'choc-jade'
+  | 'gateron-lp-blue'
+  | 'gateron-lp-brown';
 
 export type StabilizerMod = 'stock' | 'lubed' | 'holee';
 
-export type KeycapProfile = 'cherry' | 'oem' | 'sa' | 'mt3' | 'kat' | 'dsa' | 'xda' | 'low-profile' | 'mbk';
-export type KeycapMaterial = 'pbt' | 'abs' | 'pc' | 'ceramic';
-export type LegendStyle = 'standard' | 'minimal' | 'blank';
+export type KeycapProfile = 'cherry' | 'oem' | 'osa' | 'asa' | 'mda' | 'sa' | 'mt3' | 'kat' | 'dsa' | 'xda' | 'low-profile' | 'mbk';
+export type KeycapMaterial = 'pbt' | 'abs' | 'pc' | 'ceramic' | 'pudding' | 'pom' | 'wood' | 'metal';
+export type LegendStyle = 'standard' | 'centered' | 'front' | 'minimal' | 'blank';
 export type OsLegendMode = 'mac' | 'win';
 export type ArtisanId = 'none' | 'resin-koi' | 'brass-paw' | 'titanium-geo' | 'obsidian-peak' | 'sakura' | 'ringed-planet';
 

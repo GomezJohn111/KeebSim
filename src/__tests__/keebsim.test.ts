@@ -95,17 +95,17 @@ describe('KeebSim All 12 Keyboard Layouts', () => {
   }
 });
 
-describe('KeebSim 46-Switch Catalog & Layer Seating', () => {
+describe('KeebSim 58-Switch Catalog & Layer Seating', () => {
   const validPacks = new Set(Object.keys(manifest));
 
-  it('contains 37 standard MX switches and 9 low-profile switches with valid audio packs', () => {
+  it('contains 44 standard MX switches and 14 low-profile switches with valid audio packs', () => {
     const standard = SWITCHES.filter((s) => s.formFactor === 'standard');
     const lowProfile = SWITCHES.filter((s) => s.formFactor === 'low-profile');
-    expect(standard.length).toBe(37);
-    expect(lowProfile.length).toBe(9);
+    expect(standard.length).toBe(44);
+    expect(lowProfile.length).toBe(14);
 
     const ids = new Set(SWITCHES.map((s) => s.id));
-    expect(ids.size).toBe(46);
+    expect(ids.size).toBe(58);
 
     for (const sw of SWITCHES) {
       expect(sw.actuationG).toBeGreaterThan(0);

@@ -541,7 +541,7 @@ class SoundEngine {
 
     // 3. Click mechanism. Click bars snap both ways; a click jacket only on the way down.
     if (profile.clickBarGain > 0.05) {
-      const heavy = !sw.id.startsWith('mx-');
+      const heavy = !voice.jacket;
       if (isDown || heavy) {
         const variant = Math.floor(Math.random() * 3);
         const click = this.cachedBuffer(ctx, `click_${heavy}_${variant}`, () => renderClick(ctx.sampleRate, variant + 1, heavy, voice));

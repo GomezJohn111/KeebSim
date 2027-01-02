@@ -6,8 +6,8 @@ Build a custom mechanical keyboard in 3D and hear how every part changes its sou
 
 - **Layout:** 12 layouts from a number pad to full size, including Alice and two splits, in full height or low profile.
 - **Case:** aluminum, polycarbonate, stacked acrylic, walnut or ABS, with color, finish and mount.
-- **Switches:** 46 switches drawn from photos and specs of the real ones, with an interactive cutaway, force curve, lube and films.
-- **Keycaps:** nine profiles, in PBT, ABS, clear polycarbonate or ceramic, colorways, per-key painting, Mac or Windows legends and six artisan Escape keys.
+- **Switches:** 58 switches drawn from photos and specs of the real ones, with an interactive cutaway, force curve, lube and films.
+- **Keycaps:** twelve profiles, in PBT, ABS, clear polycarbonate, ceramic, pudding, POM, wood or metal, 22 colorways, side-printed or centered legends, per-key painting, Mac or Windows legends and six artisan Escape keys.
 - **Inside:** plate, foams, PE pad, tape and stabilizers.
 - **Desk:** surface and lighting.
 
@@ -35,7 +35,7 @@ Each key press layers two things:
 1. A real switch recording (`public/audio/packs`), cut so its impact lands within a few milliseconds of the key press. Each key keeps its own take, so it always sounds like the same key.
 2. A strike calculated from the build (`src/audio/modalSynth.ts`). The plate, case, mount, foam, keycaps and key size set which resonances ring and how long they last.
 
-Seven recordings cover 46 switches, so each switch also has its own voice (`src/audio/switchVoice.ts`), worked out from its housing plastics, travel, spring weight and cushioning. It drives the strike and colors the recording.
+Seven recordings cover 58 switches, so each switch also has its own voice (`src/audio/switchVoice.ts`), worked out from its housing plastics, travel, spring weight and cushioning. It drives the strike and colors the recording.
 
 `src/audio/acousticProfile.ts` turns the build into tone settings and the scores shown in Sound test.
 

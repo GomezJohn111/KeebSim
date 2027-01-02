@@ -6,7 +6,7 @@ import {
   CaseFoamType,
   CaseMaterial,
   DeskmatMaterial,
-  KeycapProfile,
+  KeycapMaterial, KeycapProfile,
   LayoutId,
   PlateMaterial,
   StabilizerMod,
@@ -532,6 +532,35 @@ export function DeskmatArt({ material, color, size }: { material: DeskmatMateria
 }
 
 /** Three caps in a set's letter, modifier and accent colours. */
+/** One cap showing what it's made of. */
+export function KeycapMaterialArt({ material, color, size }: { material: KeycapMaterial; color: string; size: number | string }) {
+  const body = { w: 14, d: 14, w1: 10.6, d1: 11, r: 2 };
+  const shine = { pbt: 0.05, abs: 0.85, pc: 1, ceramic: 1, pudding: 0.2, pom: 0.45, wood: 0.3, metal: 1 }[material];
+  return (
+    <Art size={size} box={[-14, -13, 28, 22]}>
+      <Shadow w={14} d={14} y={-0.4} r={2} />
+      {material === 'pudding' ? (
+        <>
+          <Block w={14} d={14} w1={11.1} d1={11.5} y0={0} y1={4.9} r={2} color="#F2F6F8" opacity={0.72} shine={1} />
+          <Block w={11.1} d={11.5} w1={10.6} d1={11} y0={4.9} y1={5.8} r={2} color={color} shine={shine} />
+        </>
+      ) : (
+        <Block {...body} y0={0} y1={5.8} color={color} shine={shine} opacity={material === 'pc' ? 0.45 : 1} />
+      )}
+      <g transform={onPlane(5.8)} strokeLinecap="round">
+        {material === 'wood' &&
+          [-3.4, -1.6, 0.4, 2.2, 3.8].map((z, i) => (
+            <path key={z} d={`M-4 ${z}C-1.5 ${z - 1} 1.5 ${z + 1} 4 ${z + (i % 2 ? 0.5 : -0.4)}`} fill="none" stroke="#2A1404" strokeOpacity={0.42} strokeWidth={i % 2 ? 0.55 : 0.3} />
+          ))}
+        {material === 'metal' &&
+          [-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6].map((z) => <path key={z} d={`M-4 ${z}H4`} stroke="#fff" strokeOpacity="0.3" strokeWidth="0.25" />)}
+        {material === 'ceramic' && <path d="M-3.8 2.6Q-4 -3.8 2.6 -3.8" fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="0.9" />}
+        {material === 'pc' && <path d="M-3 3L3 -3M-1 3.6L3.6 -1" fill="none" stroke="#fff" strokeOpacity="0.7" strokeWidth="0.5" />}
+      </g>
+    </Art>
+  );
+}
+
 export function CapTrioArt({ colors, size }: { colors: { alpha: string; modifier: string; accent: string }; size: number | string }) {
   return (
     <Art size={size} box={[-25, -17, 50, 30]}>

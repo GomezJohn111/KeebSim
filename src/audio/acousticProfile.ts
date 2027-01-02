@@ -278,6 +278,21 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       cavityWet += 0.07;
       insights.push('Tall SA spherical keycaps deepen resonance noticeably');
       break;
+    case 'osa':
+      pitchMult *= 0.97;
+      midDb += 0.6;
+      lowDb += 0.8;
+      break;
+    case 'asa':
+      pitchMult *= 0.9;
+      lowDb += 2.8;
+      highDb -= 1.2;
+      cavityWet += 0.05;
+      break;
+    case 'mda':
+      pitchMult *= 1.01;
+      midDb += 1.2;
+      break;
     case 'mt3':
       pitchMult *= 0.91;
       lowDb += 2.6;
@@ -344,6 +359,27 @@ export function computeAcousticProfile(config: KeyboardConfig): AcousticProfile 
       highDb += 3.6;
       lowDb += 1.0;
       insights.push('Ceramic keycaps add a glassy ring on top of a heavier landing');
+      break;
+    case 'pudding':
+      pitchMult *= 0.98;
+      midDb += 1.0;
+      break;
+    case 'pom':
+      pitchMult *= 0.93;
+      lowDb += 1.8;
+      highDb -= 2.0;
+      break;
+    case 'wood':
+      pitchMult *= 0.9;
+      lowDb += 2.4;
+      highDb -= 2.4;
+      insights.push('Wooden keycaps give a warm, dry knock');
+      break;
+    case 'metal':
+      pitchMult *= 1.05;
+      highDb += 3.0;
+      lowDb += 1.4;
+      insights.push('Metal keycaps are heavy and ring after the landing');
       break;
   }
 

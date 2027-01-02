@@ -27,6 +27,9 @@ const FLAT = [0, 0, 0, 0, 0];
 export const KEYCAP_SPECS: Record<KeycapProfile, KeycapSpec> = {
   cherry: { h: 0.42, taper: 0.7, tilt: [-0.1, -0.055, 0.015, 0.1, 0.06], bonus: [0.09, 0.04, 0, 0.01, 0.02], dish: 0.042, spherical: false, cornerTop: 0.1, edge: 0.026, belly: 0.01 },
   oem: { h: 0.51, taper: 0.7, tilt: [-0.11, -0.055, 0.015, 0.11, 0.07], bonus: [0.11, 0.05, 0, 0.01, 0.03], dish: 0.044, spherical: false, cornerTop: 0.1, edge: 0.028, belly: 0.012 },
+  osa: { h: 0.505, taper: 0.69, tilt: [-0.11, -0.055, 0.01, 0.1, 0.06], bonus: [0.1, 0.045, 0, 0.01, 0.03], dish: 0.065, spherical: true, cornerTop: 0.18, edge: 0.04, belly: 0.018 },
+  asa: { h: 0.62, taper: 0.71, tilt: [-0.14, -0.065, 0, 0.11, 0.05], bonus: [0.13, 0.06, 0, 0.02, 0.04], dish: 0.056, spherical: true, cornerTop: 0.15, edge: 0.045, belly: 0.022 },
+  mda: { h: 0.46, taper: 0.75, tilt: [-0.07, -0.03, 0, 0.05, 0.02], bonus: [0.07, 0.03, 0, -0.01, -0.02], dish: 0.07, spherical: true, cornerTop: 0.19, edge: 0.032, belly: 0.018 },
   sa: { h: 0.68, taper: 0.66, tilt: [-0.13, -0.06, 0, 0.1, 0.03], bonus: [0.14, 0.07, 0, 0.03, 0.05], dish: 0.075, spherical: true, cornerTop: 0.16, edge: 0.04, belly: 0.035 },
   mt3: { h: 0.62, taper: 0.72, tilt: [-0.19, -0.08, 0.01, 0.13, 0.05], bonus: [0.13, 0.06, 0, 0.03, 0.05], dish: 0.1, spherical: true, cornerTop: 0.11, edge: 0.016, belly: 0.012 },
   kat: { h: 0.58, taper: 0.68, tilt: [-0.12, -0.05, 0, 0.09, 0.04], bonus: [0.12, 0.05, 0, 0.02, 0.04], dish: 0.06, spherical: true, cornerTop: 0.2, edge: 0.055, belly: 0.03 },
@@ -141,7 +144,7 @@ export function getKeycapBodyGeometry(
   const topHW = baseHW - inset;
   const topHD = baseHD - inset;
   // The front wall is shallower than the back, as on real sculpted caps.
-  const shift = profile === 'cherry' || profile === 'oem' ? -0.028 : 0;
+  const shift = profile === 'cherry' || profile === 'oem' || profile === 'osa' ? -0.028 : 0;
 
   const surface = (x: number, z: number) => {
     const nx = x / topHW;
@@ -208,6 +211,18 @@ export function getKeycapBodyGeometry(
   g.userData.topHeight = finalH;
   g.userData.topAspect = topHW / topHD;
   g.userData.surface = surface;
+  g.userData.topHalfWidth = topHW;
+  // A point on the front wall, t running from the foot (0) to the lip (1). Used for side-printed legends.
+  g.userData.front = (x: number, t: number): [number, number, number] => {
+    const z = baseHD + (topHD + spec.edge * 0.5 - baseHD) * t + Math.sin(t * Math.PI) * spec.belly + shift * t;
+    const top = surface(THREE.MathUtils.clamp(x, -topHW, topHW), shift + topHD);
+    return [x, (top - spec.edge) * t, z];
+  };
+  // Walls and top are separate groups, so a pudding cap can give them different plastics.
+  const perRing = g.index!.count / ((rings.length - 1) * 6 + 3);
+  const wallCount = WALL * perRing * 6;
+  g.addGroup(0, wallCount, 0);
+  g.addGroup(wallCount, g.index!.count - wallCount, 1);
   geomCache.set(key, g);
   return g;
 }

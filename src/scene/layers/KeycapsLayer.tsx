@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { soundEngine } from '../../audio/soundEngine';
@@ -7,7 +7,7 @@ import { KeyboardConfig, KeyDef, LayoutGeometry } from '../../types/keyboard';
 import { keyStateBus } from '../../utils/keyStateBus';
 import { ArtisanCap } from '../artisans';
 import { getKeycapBodyGeometry, getKnobGeometry, UNIT } from '../geometries';
-import { getGrainTexture, getKeycapLegendTexture } from '../textures';
+import { getGrainTexture, getFrontLegendTexture, getKeycapLegendTexture } from '../textures';
 
 interface KeycapsLayerProps {
   layout: LayoutGeometry;
@@ -45,7 +45,29 @@ const CAP_FINISH: Record<KeyboardConfig['keycaps']['material'], THREE.MeshPhysic
   abs: { roughness: 0.36, clearcoat: 0.35, clearcoatRoughness: 0.3, specularIntensity: 0.9 },
   pc: { roughness: 0.16, clearcoat: 0.7, clearcoatRoughness: 0.12, transparent: true, opacity: 0.56, specularIntensity: 1 },
   ceramic: { roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, specularIntensity: 1 },
+  pudding: { roughness: 0.6, clearcoat: 0.1, specularIntensity: 0.6 },
+  pom: { roughness: 0.42, clearcoat: 0.15, clearcoatRoughness: 0.5, specularIntensity: 0.75 },
+  wood: { roughness: 0.52, clearcoat: 0.25, clearcoatRoughness: 0.35, specularIntensity: 0.6 },
+  metal: { roughness: 0.3, metalness: 0.78, clearcoat: 0.3, clearcoatRoughness: 0.25, specularIntensity: 1 },
 };
+
+/** A thin sheet laid on the front wall of a cap, carrying a side-printed legend. */
+function frontDecal(cap: THREE.BufferGeometry): { geometry: THREE.BufferGeometry; aspect: number } {
+  const front = cap.userData.front as (x: number, t: number) => [number, number, number];
+  const half = (cap.userData.topHalfWidth as number) * 0.92;
+  const [lo, hi] = [0.14, 0.86];
+  const geometry = new THREE.PlaneGeometry(1, 1, 8, 5);
+  const pos = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const [x, y, z] = front((uv.getX(i) - 0.5) * 2 * half, lo + uv.getY(i) * (hi - lo));
+    pos.setXYZ(i, x, y, z + 0.004);
+  }
+  geometry.computeVertexNormals();
+  const a = front(0, lo);
+  const b = front(0, hi);
+  return { geometry, aspect: (half * 2) / Math.hypot(b[1] - a[1], b[2] - a[2]) };
+}
 
 interface SingleKeycapProps {
   keyDef: KeyDef;
@@ -95,7 +117,8 @@ function SingleKeycap({
       baseColor,
       legendColor,
       keyDef.width,
-      bodyGeom.userData.topAspect as number
+      bodyGeom.userData.topAspect as number,
+      config.keycaps.material === 'wood'
     );
   }, [
     isArtisan,
@@ -108,9 +131,20 @@ function SingleKeycap({
     legendColor,
     keyDef.width,
     bodyGeom,
+    config.keycaps.material,
   ]);
 
-  const isPbt = config.keycaps.material === 'pbt';
+  const sidePrinted = config.keycaps.legendStyle === 'front' && !isArtisan;
+  const decal = useMemo(() => (sidePrinted ? frontDecal(bodyGeom) : null), [sidePrinted, bodyGeom]);
+  useEffect(() => () => decal?.geometry.dispose(), [decal]);
+  const frontTex = useMemo(
+    () => (decal && keyDef.label.trim() ? getFrontLegendTexture(keyDef.code, keyDef.label, keyDef.subLabel, config.keycaps.osLegends, legendColor, decal.aspect) : null),
+    [decal, keyDef.code, keyDef.label, keyDef.subLabel, config.keycaps.osLegends, legendColor]
+  );
+  const isPudding = config.keycaps.material === 'pudding';
+  const puddingWall = useMemo(() => new THREE.Color(baseColor).lerp(new THREE.Color('#F4F7F8'), 0.82), [baseColor]);
+
+  const isPbt = config.keycaps.material === 'pbt' || config.keycaps.material === 'pudding';
   const surface = bodyGeom.userData.surface as (x: number, z: number) => number;
   const grain = useMemo(() => (isPbt ? getGrainTexture('keycap') : null), [isPbt]);
 
@@ -180,15 +214,23 @@ function SingleKeycap({
         ) : (
           <>
             {/* Clear caps draw after the plate, which can be see-through too */}
-            <mesh geometry={bodyGeom} castShadow receiveShadow renderOrder={config.keycaps.material === 'pc' ? 2 : 0}>
+            <mesh key={config.keycaps.material} geometry={bodyGeom} castShadow receiveShadow renderOrder={isPudding || config.keycaps.material === 'pc' ? 2 : 0}>
+              {isPudding && (
+                <meshPhysicalMaterial attach="material-0" color={puddingWall} transparent opacity={0.6} roughness={0.22} clearcoat={0.7} clearcoatRoughness={0.15} />
+              )}
               <meshPhysicalMaterial
-                key={config.keycaps.material}
+                attach={isPudding ? 'material-1' : 'material'}
                 map={legendTex}
                 bumpMap={grain}
                 bumpScale={isPbt ? 0.35 : 0}
                 {...CAP_FINISH[config.keycaps.material]}
               />
             </mesh>
+            {decal && frontTex && (
+              <mesh geometry={decal.geometry} renderOrder={3}>
+                <meshStandardMaterial map={frontTex} transparent roughness={0.6} polygonOffset polygonOffsetFactor={-2} />
+              </mesh>
+            )}
             {/* Raised homing bars on F, J and numpad 5 */}
             {hasHomingBar && (
               <mesh position={[0, surface(0, 0.17) + 0.002, 0.17]} rotation={[0, 0, Math.PI / 2]}>

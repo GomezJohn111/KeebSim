@@ -265,6 +265,57 @@ export function getGrainTexture(kind: 'keycap' | 'metal'): THREE.CanvasTexture {
   return tex;
 }
 
+/** Wavy grain lines for wooden caps. Seeded by the key so no two caps repeat. */
+function drawGrain(ctx: CanvasRenderingContext2D, w: number, h: number, code: string) {
+  let seed = 7;
+  for (let i = 0; i < code.length; i++) seed = (seed * 31 + code.charCodeAt(i)) % 9973;
+  const rand = () => (seed = (seed * 137 + 187) % 9973) / 9973;
+  const phase = rand() * 6;
+  for (let y = 8; y < h - 8; y += 6 + rand() * 12) {
+    ctx.strokeStyle = rand() > 0.3 ? `rgba(38,18,4,${0.1 + rand() * 0.22})` : 'rgba(255,226,180,0.16)';
+    ctx.lineWidth = 1 + rand() * 3.5;
+    ctx.beginPath();
+    // Stop short of the border: the side walls stretch whatever sits there.
+    for (let x = 8; x <= w - 8; x += 12) ctx.lineTo(x, y + Math.sin(x * 0.014 + phase + y * 0.021) * 7);
+    ctx.stroke();
+  }
+}
+
+/** Legend printed on the front wall of a cap, on a clear ground. */
+export function getFrontLegendTexture(
+  code: string,
+  label: string,
+  subLabel: string | undefined,
+  osLegends: OsLegendMode,
+  legendHex: string,
+  aspect: number
+): THREE.CanvasTexture {
+  const main = mapDisplayLabel(code, label, osLegends, 'standard');
+  const text = subLabel ? `${subLabel}  ${main}` : main;
+  const key = `kc_front_${text}_${legendHex}_${aspect.toFixed(2)}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const h = 128;
+  const [c, ctx] = makeCanvas(Math.round(Math.min(1024, h * aspect)), h);
+  ctx.fillStyle = legendHex;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (/^[▲▼◀▶]$/.test(text)) drawArrow(ctx, text, c.width / 2, h / 2, h * 0.26);
+  else if (/^[⌘⌥⇧⌫↵⇥⇪⌃]$/.test(text)) {
+    ctx.font = `500 ${Math.round(h * 0.66)}px ${SYMBOL_FONT}`;
+    ctx.fillText(text, c.width / 2, h / 2);
+  } else {
+    ctx.font = `600 ${Math.round(h * 0.62)}px ${LEGEND_FONT}`;
+    ctx.fillText(text, c.width / 2, h / 2, c.width * 0.94);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  textureCache.set(key, tex);
+  return tex;
+}
+
 export function getKeycapLegendTexture(
   code: string,
   label: string,
@@ -274,10 +325,11 @@ export function getKeycapLegendTexture(
   capHex: string,
   legendHex: string,
   widthU: number,
-  topAspect: number
+  topAspect: number,
+  wood = false
 ): THREE.CanvasTexture {
   const displayLabel = mapDisplayLabel(code, label, osLegends, legendStyle);
-  const key = `kc_${code}_${displayLabel}_${subLabel ?? ''}_${legendStyle}_${osLegends}_${capHex}_${legendHex}_${widthU}_${topAspect.toFixed(2)}`;
+  const key = `kc_${code}_${displayLabel}_${subLabel ?? ''}_${legendStyle}_${osLegends}_${capHex}_${legendHex}_${widthU}_${topAspect.toFixed(2)}_${wood}`;
   const cached = textureCache.get(key);
   if (cached) return cached;
 
@@ -290,7 +342,9 @@ export function getKeycapLegendTexture(
   ctx.fillStyle = capHex;
   ctx.fillRect(0, 0, cw, ch);
 
-  if (legendStyle !== 'blank' && displayLabel) {
+  if (wood) drawGrain(ctx, cw, ch, code);
+
+  if (legendStyle !== 'blank' && legendStyle !== 'front' && displayLabel) {
     ctx.fillStyle = legendHex;
     ctx.textBaseline = 'middle';
 
@@ -308,6 +362,18 @@ export function getKeycapLegendTexture(
     } else if (isIcon) {
       ctx.textAlign = 'center';
       draw(displayLabel, 0.36, cw / 2, 0.52, 500, SYMBOL_FONT);
+    } else if (legendStyle === 'centered') {
+      ctx.textAlign = 'center';
+      if (subLabel) {
+        draw(subLabel, 0.25, cw / 2, 0.33);
+        draw(displayLabel, 0.28, cw / 2, 0.68);
+      } else if (displayLabel.length === 1) {
+        draw(displayLabel, 0.42, cw / 2, 0.52);
+      } else {
+        const text = /^[A-Z]{3,}$/.test(displayLabel) ? displayLabel[0] + displayLabel.slice(1).toLowerCase() : displayLabel;
+        ctx.font = `500 ${Math.round(ch * 0.235)}px ${LEGEND_FONT}`;
+        draw(text, 0.235 * Math.min(1, (cw - left * 1.6) / ctx.measureText(text).width), cw / 2, 0.52);
+      }
     } else if (legendStyle === 'minimal') {
       ctx.textAlign = 'center';
       draw(displayLabel.slice(0, 4), displayLabel.length > 1 ? 0.2 : 0.36, cw / 2, 0.52);

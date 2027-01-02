@@ -1,6 +1,6 @@
 import { ARTISANS, KEYCAP_COLORWAYS, KEYCAP_MATERIALS, KEYCAP_PROFILES, LEGEND_STYLES } from '../../data/catalog';
 import { useKeyboardStore } from '../../store/useKeyboardStore';
-import { ArtisanArt, CapTrioArt, KeycapProfileArt } from '../art/PartArt';
+import { ArtisanArt, CapTrioArt, KeycapMaterialArt, KeycapProfileArt } from '../art/PartArt';
 import { Section, Segmented, Swatches, Tile, TileGrid, Toggle } from '../ui';
 
 const ZONES = [
@@ -89,7 +89,13 @@ export function KeycapsPanel() {
       </Section>
 
       <Section title="Material" note={KEYCAP_MATERIALS.find((m) => m.id === keycaps.material)?.soundNote}>
-        <Segmented label="Keycap material" options={KEYCAP_MATERIALS.map((m) => ({ id: m.id, label: m.name }))} value={keycaps.material} onChange={store.setKeycapMaterial} />
+        <TileGrid>
+          {KEYCAP_MATERIALS.map((m) => (
+            <Tile key={m.id} label={m.name} selected={m.id === keycaps.material} onClick={() => store.setKeycapMaterial(m.id)}>
+              <KeycapMaterialArt material={m.id} color={keycaps.colors.accent} size={64} />
+            </Tile>
+          ))}
+        </TileGrid>
       </Section>
 
       <Section title="Legends">

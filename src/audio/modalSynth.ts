@@ -54,6 +54,9 @@ const BAR_RATIOS = [1, 2.756, 5.404];
 const CAP_HEIGHT: Record<KeyboardConfig['keycaps']['profile'], number> = {
   cherry: 1,
   oem: 1.14,
+  osa: 1.1,
+  asa: 1.4,
+  mda: 0.98,
   sa: 1.48,
   mt3: 1.36,
   kat: 1.3,
@@ -69,6 +72,17 @@ const CAP_MATERIAL: Record<KeyboardConfig['keycaps']['material'], PlateAcoustics
   abs: { hz: 2700, t60: 0.03, gain: 0.48, mass: 0.88, contact: 0.96 },
   pc: { hz: 3250, t60: 0.036, gain: 0.5, mass: 0.94, contact: 0.84 },
   ceramic: { hz: 4300, t60: 0.085, gain: 0.5, mass: 1.5, contact: 0.66 },
+  pudding: { hz: 2480, t60: 0.026, gain: 0.47, mass: 0.95, contact: 0.98 },
+  pom: { hz: 1750, t60: 0.014, gain: 0.4, mass: 1.1, contact: 1.3 },
+  wood: { hz: 1380, t60: 0.024, gain: 0.54, mass: 1.2, contact: 1.18 },
+  metal: { hz: 3500, t60: 0.14, gain: 0.46, mass: 2.4, contact: 0.52 },
+};
+
+/** Thick-walled shapes ring lower than their height suggests; thin or wide ones higher. */
+const CAP_WALL: Partial<Record<KeyboardConfig['keycaps']['profile'], number>> = {
+  osa: 0.86,
+  asa: 0.84,
+  mda: 1.18,
 };
 
 /** Where a build's parts colour the recorded keystroke, so the recording follows the parts as well. */
@@ -89,7 +103,7 @@ export function getToneBands(config: KeyboardConfig): ToneBand[] {
     { hz: voice.cushionHz || voice.bottomHz, q: 1.5, db: voice.cushionHz ? 7 : 7 * crisp },
     { hz: voice.topHz * 1.9, q: 1.2, db: voice.cushionHz ? -6 : 5 * crisp },
     { hz: plate.hz * (plate.hz < 600 ? 1 : 1.3), q: 1.3, db: config.mods.plateFoam ? 3 : 5 },
-    { hz: (cap.hz * 1.4) / Math.pow(height, 0.8), q: 1.3, db: { pbt: -2.5, abs: 3, pc: 4.5, ceramic: 6 }[config.keycaps.material] },
+    { hz: (cap.hz * 1.4) / Math.pow(height, 0.8), q: 1.3, db: { pbt: -2.5, abs: 3, pc: 4.5, ceramic: 6, pudding: 0.5, pom: -4.5, wood: -3.5, metal: 7 }[config.keycaps.material] },
     // The hollow under the cap: taller caps hold more air and speak lower.
     { hz: 620 / height, q: 1.2, db: 5 * (height - 0.72) },
   ];
@@ -106,15 +120,16 @@ export function getBoardModes(config: KeyboardConfig, size: KeySize, kind: Strik
   // Keycap: a small shell over a pocket of air. Taller and wider shells ring lower; harder ones ring longer.
   const cap = CAP_MATERIAL[keycaps.material];
   const sizeDrop = size === 'space' ? 0.42 : size === 'large' ? 0.72 : 1;
-  const capHz = (cap.hz * sizeDrop) / Math.pow(height, 0.9);
+  const wall = CAP_WALL[keycaps.profile] ?? 1;
+  const capHz = (cap.hz * sizeDrop * wall) / Math.pow(height, 0.9);
   const capT60 = cap.t60 * (size === 'space' ? 1.7 : 1);
   // PBT caps on a soft plate mostly absorb the hit; hard caps ring whatever is under them.
-  const softCap = config.plate === 'pom' && keycaps.material === 'pbt' ? 0.5 : 1;
+  const softCap = config.plate === 'pom' && (keycaps.material === 'pbt' || keycaps.material === 'pom') ? 0.5 : 1;
   const capMs = 0.2 * cap.contact * Math.sqrt(height);
   [1, 1.62, 2.38].forEach((r, i) =>
     modes.push({ directMs: capMs, hz: capHz * r * (isUp ? 1.12 : 1), t60: capT60 / Math.sqrt(r), gain: (cap.gain * softCap * (isUp ? 1.35 : 1)) / (i + 1) / Math.pow(height, 1.1) })
   );
-  modes.push({ hz: (600 * Math.sqrt(sizeDrop)) / Math.pow(height, 1.1), t60: 0.02 + height * 0.012, gain: (isUp ? 0.14 : 0.3) * height * height * Math.sqrt(cap.mass) });
+  modes.push({ hz: (600 * Math.sqrt(sizeDrop) * wall) / Math.pow(height, 1.1), t60: 0.02 + height * 0.012, gain: (isUp ? 0.14 : 0.3) * height * height * Math.sqrt(cap.mass) });
 
   // Switch: the stem landing in its housing on the way down, and stopping against the top on the way back.
   const voice = getSwitchVoice(getSwitchById(config.switch.id));

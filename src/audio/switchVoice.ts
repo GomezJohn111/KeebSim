@@ -34,6 +34,8 @@ export interface SwitchVoice {
   cushionGain: number;
   clickHz: number;
   clickT60: number;
+  /** A thin click jacket, as against a steel click bar. */
+  jacket: boolean;
 }
 
 interface Plastic {
@@ -86,7 +88,10 @@ export function getSwitchVoice(sw: SwitchSpec): SwitchVoice {
   const pole = !slim && !box && !silent ? Math.max(0, Math.min(1, (3.95 - sw.totalTravelMm) / 0.5)) : 0;
   const size = (slim ? 1.24 : box ? 1.12 : 1) * (1 + mould(sw.id, 1) * 0.1);
 
+  const jacket = sw.id.startsWith('mx-') || sw.id === 'gateron-blue';
+
   const voice: SwitchVoice = {
+    jacket,
     bottomHz: bottom.hz * size * Math.pow(sw.dsp.pitch, 1.8),
     topHz: top.hz * size * (1 + mould(sw.id, 2) * 0.09),
     t60: bottom.t60 * (1 + mould(sw.id, 3) * 0.2) * (slim ? 0.8 : 1),
@@ -103,7 +108,7 @@ export function getSwitchVoice(sw: SwitchSpec): SwitchVoice {
     cushionHz: silent ? 380 * Math.pow(sw.dsp.pitch / 0.84, 6) * Math.pow(weight, -0.5) : 0,
     cushionGain: silent ? 0.95 * (0.8 + mould(sw.id, 7) * 0.2) : 0,
     // A thin click jacket rattles high. A thick click bar snaps lower the heavier it is.
-    clickHz: sw.id.startsWith('mx-') ? 4350 * Math.pow(60 / sw.bottomOutG, 0.55) : (6300 - sw.dsp.clickBar * 3300) * (slim ? 1.14 : 1) * Math.pow(60 / sw.bottomOutG, 0.35),
+    clickHz: jacket ? 4350 * Math.pow(60 / sw.bottomOutG, 0.55) : (6300 - sw.dsp.clickBar * 3300) * (slim ? 1.14 : 1) * Math.pow(60 / sw.bottomOutG, 0.35),
     clickT60: 0.007 + sw.dsp.clickBar * 0.008,
   };
   voices.set(sw.id, voice);
